@@ -181,6 +181,17 @@ window.snappod.onOverlayInit((p) => {
   img.src = p.dataUrl;
 });
 
+window.snappod.onOverlayActiveDisplay((activeDisplayId) => {
+  if (!payload) return;
+  const isHere = payload.displayId === activeDisplayId;
+  if (pointerInside === isHere) return;
+  pointerInside = isHere;
+  if (!pointerInside && payload.mode === 'color-picker') {
+    loupe.style.display = 'none';
+  }
+  if (!dragging) draw();
+});
+
 cv.addEventListener('mouseenter', () => {
   pointerInside = true;
   // Khi di chuột sang màn hình khác, tự động focus overlay màn hình đó để Esc/Enter luôn hoạt động
@@ -274,9 +285,9 @@ cv.addEventListener('mouseup', (e) => {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     void window.snappod.cancelOverlay();
-  } else if ((e.key === 'Enter' || e.key === ' ') && payload?.mode === 'capture-fullscreen' && pointerInside) {
+  } else if ((e.key === 'Enter' || e.key === ' ') && payload?.mode === 'capture-fullscreen') {
     e.preventDefault();
-    void window.snappod.finishOverlayFullscreen(payload.dataUrl, payload.displayId, payload.displayName);
+    void window.snappod.confirmActiveOverlayFullscreen();
   }
 });
 window.addEventListener('contextmenu', (e) => {

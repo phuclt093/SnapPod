@@ -22,6 +22,7 @@ import {
   computeCaptureThumbnailSize,
   computeVirtualBounds,
   computeVirtualCropRect,
+  findDisplayAtPoint,
   matchScreenSourceForDisplay,
 } from '../shared/displays';
 import type {
@@ -39,7 +40,10 @@ let settings: SnapSettings = loadSettings();
 let tray: Tray | null = null;
 let toolbarWin: BrowserWindow | null = null;
 let toolbarDragState: { offsetX: number; offsetY: number; width: number; height: number } | null = null;
-let overlayWins: BrowserWindow[] = [];
+let overlayWins: { displayId: number; win: BrowserWindow }[] = [];
+let overlayFramesByDisplayId = new Map<number, CapturedDisplayFrame>();
+let overlayCursorTimer: NodeJS.Timeout | null = null;
+let lastOverlayCursorDisplayId: number | null = null;
 let overlayRestoreToolbar = false;
 let recorderWin: BrowserWindow | null = null;
 let isQuitting = false;
@@ -85,7 +89,8 @@ function getOrderedDisplays(): Electron.Display[] {
 }
 
 function getCursorDisplay(): Electron.Display {
-  return screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const pt = screen.getCursorScreenPoint();
+  return findDisplayAtPoint(pt, screen.getAllDisplays()) || screen.getDisplayNearestPoint(pt);
 }
 
 function getDisplayLabel(disp: Electron.Display, index: number, primaryId: number): string {
@@ -304,14 +309,35 @@ async function captureDisplaysSnapshot(targets?: Electron.Display[]): Promise<Ca
   return results;
 }
 
+function broadcastActiveOverlayDisplay(force = false): void {
+  if (!overlayWins.length) return;
+  const activeId = getCursorDisplay().id;
+  if (!force && activeId === lastOverlayCursorDisplayId) return;
+  lastOverlayCursorDisplayId = activeId;
+  for (const item of overlayWins) {
+    if (!item.win.isDestroyed()) {
+      item.win.webContents.send('overlay:activeDisplay', activeId);
+    }
+  }
+}
+
 function closeAllOverlays(restoreToolbar = true): void {
-  const wins = overlayWins;
+  if (overlayCursorTimer) {
+    clearInterval(overlayCursorTimer);
+    overlayCursorTimer = null;
+  }
+  lastOverlayCursorDisplayId = null;
+  overlayFramesByDisplayId.clear();
+  const entries = overlayWins;
   overlayWins = [];
   const shouldRestore = restoreToolbar && overlayRestoreToolbar;
   overlayRestoreToolbar = false;
-  for (const w of wins) {
+  for (const { win: w } of entries) {
     if (!w.isDestroyed()) {
       w.removeAllListeners('closed');
+      if (w.isFullScreen()) {
+        w.setFullScreen(false);
+      }
       w.close();
     }
   }
@@ -345,21 +371,33 @@ async function startOverlay(mode: OverlayMode, delaySec = 0): Promise<void> {
     return;
   }
 
+  const isLinux = process.platform === 'linux';
   const total = frames.length;
+  lastOverlayCursorDisplayId = cursorDisp.id;
+
   for (const frame of frames) {
     const { display } = frame;
     const isCursorMonitor = display.id === cursorDisp.id;
+    overlayFramesByDisplayId.set(display.id, frame);
 
-    // Không dùng `fullscreen: true` trong constructor để tránh Windows/Linux WM kéo cửa sổ về màn hình chính
+    // Trên Linux (Cinnamon/Muffin/Mutter X11), nếu tạo cửa sổ kích thước bằng trọn màn hình
+    // ngay từ đầu kèm resizable:false, WM sẽ đẩy cả 2 cửa sổ về cùng 1 màn hình (x=0).
+    // Cách chuẩn trên Linux: đặt cửa sổ nhỏ nằm gọn giữa màn hình đích -> hiện -> setFullScreen(true).
+    const anchorW = Math.min(400, Math.max(200, Math.round(display.bounds.width * 0.25)));
+    const anchorH = Math.min(300, Math.max(160, Math.round(display.bounds.height * 0.25)));
+    const anchorX = display.bounds.x + Math.round((display.bounds.width - anchorW) / 2);
+    const anchorY = display.bounds.y + Math.round((display.bounds.height - anchorH) / 2);
+
     const win = new BrowserWindow({
-      x: display.bounds.x,
-      y: display.bounds.y,
-      width: display.bounds.width,
-      height: display.bounds.height,
+      x: isLinux ? anchorX : display.bounds.x,
+      y: isLinux ? anchorY : display.bounds.y,
+      width: isLinux ? anchorW : display.bounds.width,
+      height: isLinux ? anchorH : display.bounds.height,
       frame: false,
       transparent: false,
-      resizable: false,
-      movable: false,
+      resizable: isLinux,
+      movable: isLinux,
+      fullscreenable: isLinux,
       minimizable: false,
       maximizable: false,
       hasShadow: false,
@@ -377,7 +415,7 @@ async function startOverlay(mode: OverlayMode, delaySec = 0): Promise<void> {
 
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    overlayWins.push(win);
+    overlayWins.push({ displayId: display.id, win });
 
     const payload: OverlayPayload = {
       mode,
@@ -397,23 +435,54 @@ async function startOverlay(mode: OverlayMode, delaySec = 0): Promise<void> {
     void win.loadFile(rendererFile('overlay.html'));
     win.webContents.once('did-finish-load', () => {
       if (win.isDestroyed()) return;
-      // Gọi setBounds lần nữa sau khi tạo để sửa lỗi lệch DPI trên Windows đa màn hình
-      win.setBounds(display.bounds);
-      win.setAlwaysOnTop(true, 'screen-saver');
+      const liveCursorId = getCursorDisplay().id;
+      const activeNow = display.id === liveCursorId;
+      payload.initialCursorHere = activeNow;
       win.webContents.send('overlay:init', payload);
-      if (isCursorMonitor) {
-        win.show();
-        win.focus();
+
+      if (isLinux) {
+        win.setPosition(anchorX, anchorY);
+        if (activeNow) {
+          win.show();
+        } else {
+          win.showInactive();
+        }
+        win.setPosition(anchorX, anchorY);
+        setTimeout(() => {
+          if (win.isDestroyed()) return;
+          win.setFullScreen(true);
+          win.setAlwaysOnTop(true, 'screen-saver');
+          if (display.id === getCursorDisplay().id) {
+            win.focus();
+          }
+          broadcastActiveOverlayDisplay(true);
+        }, 35);
       } else {
-        win.showInactive();
+        // Gọi setBounds lần nữa sau khi tạo để sửa lỗi lệch DPI trên Windows đa màn hình
+        win.setBounds(display.bounds);
+        win.setAlwaysOnTop(true, 'screen-saver');
+        if (activeNow) {
+          win.show();
+          win.focus();
+        } else {
+          win.showInactive();
+        }
+        broadcastActiveOverlayDisplay(true);
       }
     });
 
     win.on('closed', () => {
-      if (overlayWins.includes(win)) {
+      if (overlayWins.some((entry) => entry.win === win)) {
         closeAllOverlays(true);
       }
     });
+  }
+
+  // Theo dõi con trỏ chuột theo thời gian thực để đồng bộ màn hình đang active giữa mọi overlay
+  if (total > 1) {
+    overlayCursorTimer = setInterval(() => {
+      broadcastActiveOverlayDisplay(false);
+    }, 40);
   }
 }
 
@@ -665,6 +734,16 @@ function registerIpc(): void {
     const sz = img.getSize();
     const label = arg.displayName ? `Toàn màn hình (${arg.displayName})` : 'Toàn màn hình';
     handleCapturedImage(arg.dataUrl, sz.width, sz.height, label, targetDisp);
+  });
+  ipcMain.handle('overlay:confirmActiveFullscreen', () => {
+    const activeDisp = getCursorDisplay();
+    const frame =
+      overlayFramesByDisplayId.get(activeDisp.id) ||
+      overlayFramesByDisplayId.values().next().value;
+    closeAllOverlays(true);
+    if (!frame) return;
+    const label = frame.displayName ? `Toàn màn hình (${frame.displayName})` : 'Toàn màn hình';
+    handleCapturedImage(frame.dataUrl, frame.width, frame.height, label, frame.display);
   });
   ipcMain.handle('overlay:colorDone', (_ev, arg: { hex: string; rgb: string }) => {
     closeAllOverlays(true);

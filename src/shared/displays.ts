@@ -20,6 +20,36 @@ export interface ScreenSourceMatch<T extends ScreenSourceLike> {
   isCombinedVirtualDesktop: boolean;
 }
 
+/**
+ * Tìm màn hình đang chứa tọa độ con trỏ chuột (ưu tiên nằm trọn trong bounds,
+ * fallback sang màn hình có khoảng cách hình học gần nhất).
+ */
+export function findDisplayAtPoint<T extends DisplayLike>(
+  point: { x: number; y: number },
+  displays: T[],
+): T | null {
+  if (!displays.length) return null;
+  for (const d of displays) {
+    const b = d.bounds;
+    if (point.x >= b.x && point.x < b.x + b.width && point.y >= b.y && point.y < b.y + b.height) {
+      return d;
+    }
+  }
+  let best = displays[0];
+  let bestDist = Infinity;
+  for (const d of displays) {
+    const b = d.bounds;
+    const dx = point.x < b.x ? b.x - point.x : point.x >= b.x + b.width ? point.x - (b.x + b.width - 1) : 0;
+    const dy = point.y < b.y ? b.y - point.y : point.y >= b.y + b.height ? point.y - (b.y + b.height - 1) : 0;
+    const dist = dx * dx + dy * dy;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = d;
+    }
+  }
+  return best;
+}
+
 /** Tính khung bao (virtual desktop bounds) chứa tất cả các màn hình */
 export function computeVirtualBounds(displays: DisplayLike[]): Rect {
   if (!displays.length) return { x: 0, y: 0, w: 0, h: 0 };

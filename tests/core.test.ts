@@ -16,6 +16,7 @@ import {
   computeCaptureThumbnailSize,
   computeVirtualBounds,
   computeVirtualCropRect,
+  findDisplayAtPoint,
   matchScreenSourceForDisplay,
 } from '../src/shared/displays';
 import { defaultSettings, loadSettings, saveSettings } from '../src/main/settings';
@@ -114,4 +115,18 @@ test('displays: khớp màn hình đa màn hình kể cả khi display_id rỗng
   // Kích thước thumbnail cho combined virtual desktop
   assert.deepEqual(computeCaptureThumbnailSize([dLeft, d1], 1), { width: 3840, height: 1080 });
   assert.deepEqual(computeCaptureThumbnailSize([d1, d2], 2), { width: 2560, height: 1440 });
+});
+
+test('displays: findDisplayAtPoint xác định đúng màn hình theo tọa độ con trỏ', () => {
+  const rightPrimary = { id: 1, label: 'HDMI-1', bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 };
+  const leftSecondary = { id: 2, label: 'DP-1', bounds: { x: 0, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 };
+  const displays = [rightPrimary, leftSecondary];
+
+  assert.equal(findDisplayAtPoint({ x: 864, y: 603 }, displays)?.id, 2);
+  assert.equal(findDisplayAtPoint({ x: 1919, y: 500 }, displays)?.id, 2);
+  assert.equal(findDisplayAtPoint({ x: 1920, y: 500 }, displays)?.id, 1);
+  assert.equal(findDisplayAtPoint({ x: 3000, y: 100 }, displays)?.id, 1);
+  // Điểm hơi vượt biên (rounding) vẫn chọn đúng màn hình gần nhất
+  assert.equal(findDisplayAtPoint({ x: 3840, y: 500 }, displays)?.id, 1);
+  assert.equal(findDisplayAtPoint({ x: -5, y: 500 }, displays)?.id, 2);
 });

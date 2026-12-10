@@ -22,6 +22,10 @@ export const api = {
     ipcRenderer.removeAllListeners('overlay:init');
     ipcRenderer.on('overlay:init', (_ev, payload: OverlayPayload) => fn(payload));
   },
+  onOverlayActiveDisplay: (fn: (activeDisplayId: number) => void) => {
+    ipcRenderer.removeAllListeners('overlay:activeDisplay');
+    ipcRenderer.on('overlay:activeDisplay', (_ev, activeDisplayId: number) => fn(activeDisplayId));
+  },
   focusOverlay: (): Promise<void> => ipcRenderer.invoke('overlay:focusSelf'),
   finishOverlayRegion: (rect: Rect, croppedDataUrl: string, displayId?: number): Promise<void> =>
     ipcRenderer.invoke('overlay:regionDone', { rect, croppedDataUrl, displayId }),
@@ -35,6 +39,8 @@ export const api = {
     ipcRenderer.invoke('overlay:recordRegionDone', { rect, sourceId, displayWidth, displayHeight, displayId }),
   finishOverlayFullscreen: (dataUrl: string, displayId?: number, displayName?: string): Promise<void> =>
     ipcRenderer.invoke('overlay:fullscreenDone', { dataUrl, displayId, displayName }),
+  confirmActiveOverlayFullscreen: (): Promise<void> =>
+    ipcRenderer.invoke('overlay:confirmActiveFullscreen'),
   finishOverlayColor: (hex: string, rgb: string): Promise<void> =>
     ipcRenderer.invoke('overlay:colorDone', { hex, rgb }),
   cancelOverlay: (): Promise<void> => ipcRenderer.invoke('overlay:cancel'),
