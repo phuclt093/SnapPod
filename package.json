@@ -1,0 +1,25 @@
+{
+  "name": "snappod",
+  "version": "1.0.1",
+  "description": "SnapPod — Công cụ chụp màn hình, ghi chú ảnh & quay video đa nền tảng (MIT)",
+  "homepage": "https://github.com/phuclt093/SnapPod",
+  "author": "SnapPod Contributors",
+  "license": "MIT",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test dist/tests/core.test.js",
+    "start": "npm run build && electron .",
+    "dist:linux": "npm run build && electron-builder --config electron-builder.json --linux --publish never",
+    "dist:win": "npm run build && electron-builder --config electron-builder.json --win --publish never",
+    "dist:mac": "npm run build && electron-builder --config electron-builder.json --mac --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

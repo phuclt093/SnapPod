@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tải SnapPod</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="site-pages.css" />
+</head>
+<body>
+  <nav class="suite">
+    <a href="https://offitpod.pages.dev">OffitPod</a>
+    <a class="on" href="https://snappod.pages.dev">SnapPod</a>
+    <a href="https://keypod.pages.dev">KeyPod</a>
+  </nav>
+  <header class="top">
+    <a class="brand" href="index.html">SnapPod</a>
+    <nav class="nav">
+      <a href="index.html">Trang chủ</a>
+      <a href="download.html" class="btn-nav">Tải về</a>
+    </nav>
+  </header>
+  <main class="wrap page-head">
+    <p class="kicker">Tải về</p>
+    <h1>Bản cài Windows và Linux</h1>
+    <p class="sub">Bộ Electron (~80 MB). Linux: gói .deb. Windows: trình cài .exe khi đã đóng gói.</p>
+    <div class="os-pick">
+      <a class="os-card" id="dl-windows" href="downloads/SnapPod-Setup-1.0.1.exe" download>
+        <div class="os-logo">Win</div>
+        <h3>Windows</h3>
+        <p>SnapPod-Setup-1.0.1.exe</p>
+        <span class="btn">Tải file .exe</span>
+      </a>
+      <a class="os-card" id="dl-linux" href="downloads/snappod_1.0.1_amd64.deb" download>
+        <div class="os-logo">Deb</div>
+        <h3>Linux</h3>
+        <p>snappod_1.0.1_amd64.deb</p>
+        <span class="btn">Tải file .deb</span>
+      </a>
+    </div>
+    <p class="sub" id="osHint"></p>
+    <details class="card">
+      <summary>Cài đặt</summary>
+      <p><strong>Windows:</strong> chạy file .exe.</p>
+      <p><strong>Linux:</strong></p>
+      <pre>sudo apt install ./snappod_1.0.1_amd64.deb</pre>
+    </details>
+  </main>
+  <script>
+    (function () {
+      var ua = navigator.userAgent || '';
+      var hint = document.getElementById('osHint');
+      if (/Windows/i.test(ua)) { hint.textContent = 'Máy Windows — nên tải .exe.'; document.getElementById('dl-windows').classList.add('os-preferred'); }
+      else if (/Linux/i.test(ua) && !/Android/i.test(ua)) { hint.textContent = 'Máy Linux — nên tải .deb.'; document.getElementById('dl-linux').classList.add('os-preferred'); }
+    })();
+  </script>
+</body>
+</html>

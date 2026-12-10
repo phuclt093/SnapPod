@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SnapPod — Chụp màn hình &amp; ghi chú ảnh</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="site-pages.css" />
+</head>
+<body>
+  <nav class="suite">
+    <a href="https://offitpod.pages.dev">OffitPod</a>
+    <a class="on" href="https://snappod.pages.dev">SnapPod</a>
+    <a href="https://keypod.pages.dev">KeyPod</a>
+  </nav>
+  <header class="top">
+    <a class="brand" href="index.html">SnapPod</a>
+    <nav class="nav">
+      <a href="index.html#tinh-nang">Tính năng</a>
+      <a href="download.html" class="btn-nav">Tải về</a>
+    </nav>
+  </header>
+  <div class="hero-band">
+    <section class="hero">
+      <div>
+        <p class="kicker">Chụp màn hình trên máy bạn</p>
+        <h1>Chụp, ghi chú ảnh và quay video màn hình</h1>
+        <p class="sub">Thanh công cụ nổi, vùng chọn, toàn màn hình, mũi tên, đánh số bước, làm mờ, hút màu, quay màn hình. Chạy local.</p>
+        <div class="row">
+          <a class="btn js-dl" href="download.html">Tải về</a>
+          <a class="btn ghost" href="download.html">Chọn hệ điều hành</a>
+        </div>
+      </div>
+      <aside class="card">
+        <h3>Phím tắt</h3>
+        <p>Vùng chọn · Toàn màn hình · Quay video · Hút màu. Chép ảnh một phím, lưu PNG/JPG.</p>
+      </aside>
+    </section>
+  </div>
+  <main class="wrap">
+    <section id="tinh-nang">
+      <h2>Tính năng</h2>
+      <div class="grid">
+        <div class="card"><h3>Chụp</h3><p>Vùng, cửa sổ, toàn màn hình, hẹn giờ.</p></div>
+        <div class="card"><h3>Ghi chú</h3><p>Mũi tên, khung, số bước, chữ, làm mờ.</p></div>
+        <div class="card"><h3>Quay</h3><p>Toàn màn hình hoặc vùng, tùy chọn micro.</p></div>
+        <div class="card"><h3>Hút màu</h3><p>Kính lúp, chép mã màu vào clipboard.</p></div>
+      </div>
+    </section>
+  </main>
+  <footer class="site">
+    <div class="foot-inner">
+      <div><strong style="color:#0f172a;">SnapPod</strong><p>Chụp màn hình · MIT.</p></div>
+      <div>
+        <a href="https://offitpod.pages.dev">OffitPod</a>
+        <a href="https://keypod.pages.dev">KeyPod</a>
+      </div>
+      <div><a href="download.html">Tải về</a></div>
+    </div>
+  </footer>
+  <script>
+    (function () {
+      var win = 'downloads/SnapPod-Setup-1.0.1.exe';
+      var lin = 'downloads/snappod_1.0.1_amd64.deb';
+      var file = /Win/i.test(navigator.userAgent || '') ? win : lin;
+      document.querySelectorAll('.js-dl').forEach(function (a) {
+        a.href = file; a.setAttribute('download', '');
+      });
+    })();
+  </script>
+</body>
+</html>

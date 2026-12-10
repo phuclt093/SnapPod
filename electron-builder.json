@@ -1,0 +1,77 @@
+{
+  "appId": "vn.snappod.app",
+  "productName": "SnapPod",
+  "copyright": "Copyright © 2026 SnapPod Contributors (MIT)",
+  "directories": {
+    "output": "release",
+    "buildResources": "build"
+  },
+  "files": [
+    "package.json",
+    "dist/main/**/*",
+    "dist/renderer/**/*",
+    "build/icon.png",
+    "build/tray.png",
+    "LICENSE",
+    "!**/*.map"
+  ],
+  "npmRebuild": false,
+  "linux": {
+    "target": [
+      {
+        "target": "deb",
+        "arch": ["x64"]
+      }
+    ],
+    "category": "Utility",
+    "icon": "build/icon.png",
+    "maintainer": "SnapPod Contributors <snappod@localhost>",
+    "synopsis": "Chụp màn hình, ghi chú ảnh và quay video đa nền tảng",
+    "description": "SnapPod là công cụ chụp màn hình, chỉnh sửa/ghi chú ảnh (mũi tên, khung, đánh số, làm mờ), hút màu và quay video màn hình miễn phí mã nguồn mở (MIT)."
+  },
+  "deb": {
+    "artifactName": "snappod_${version}_${arch}.deb"
+  },
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "build/icon.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "perMachine": false,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "runAfterFinish": true,
+    "artifactName": "SnapPod-Setup-${version}.exe"
+  },
+  "portable": {
+    "artifactName": "SnapPod-Portable-${version}.exe"
+  },
+  "mac": {
+    "target": [
+      {
+        "target": "dmg",
+        "arch": ["universal"]
+      }
+    ],
+    "category": "public.app-category.utilities",
+    "icon": "build/icon.png",
+    "extendInfo": {
+      "NSMicrophoneUsageDescription": "SnapPod cần quyền Microphone để ghi âm khi quay video màn hình.",
+      "NSScreenCaptureUsageDescription": "SnapPod cần quyền Ghi màn hình để chụp ảnh và quay video màn hình."
+    }
+  },
+  "dmg": {
+    "artifactName": "SnapPod-${version}-macOS.dmg"
+  }
+}
