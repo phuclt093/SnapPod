@@ -21,16 +21,33 @@ export interface Rect {
   h: number;
 }
 
-export type OverlayMode = 'capture-region' | 'record-region' | 'color-picker';
+export type OverlayMode = 'capture-region' | 'capture-fullscreen' | 'record-region' | 'color-picker';
 
 export interface OverlayPayload {
   mode: OverlayMode;
   dataUrl: string;
   displayId: number;
+  displayName: string;
+  displayIndex: number;
+  displayCount: number;
   displayWidth: number;
   displayHeight: number;
   scaleFactor: number;
   sourceId: string;
+  /** True nếu con trỏ chuột đang ở màn hình này ngay lúc mở overlay */
+  initialCursorHere?: boolean;
+  /** Nếu quay vùng trên virtual desktop gộp (Linux X11), crop offset theo tỷ lệ 0..1 */
+  virtualOffset?: { xRatio: number; yRatio: number; wRatio: number; hRatio: number };
+}
+
+export interface DisplaySummary {
+  id: number;
+  index: number;
+  name: string;
+  width: number;
+  height: number;
+  isPrimary: boolean;
+  isCursorHere: boolean;
 }
 
 export interface CaptureSourceItem {

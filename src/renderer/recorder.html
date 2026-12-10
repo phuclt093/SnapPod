@@ -5,59 +5,187 @@
   <title>SnapPod — Quay video màn hình</title>
   <link rel="stylesheet" href="common.css" />
   <style>
-    body { padding: 14px; display: flex; flex-direction: column; gap: 10px; height: 100vh; }
-    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .head h2 { margin: 0; font-size: 15px; }
+    body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 100vh;
+      background: var(--bg);
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .head-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .head-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      display: grid;
+      place-items: center;
+    }
+    .head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+    .head svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
     .src-list {
-      flex: 1; overflow-y: auto; display: grid;
-      grid-template-columns: repeat(2, 1fr); gap: 8px;
-      padding: 4px 2px;
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 2px;
     }
     .src-card {
-      display: flex; flex-direction: column; gap: 4px; padding: 6px;
-      border: 2px solid var(--border); border-radius: 8px; background: var(--bg2);
-      cursor: pointer; text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 7px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
     }
-    .src-card.selected { border-color: var(--accent); background: rgba(14, 165, 233, 0.14); }
-    .src-card img { width: 100%; height: 78px; object-fit: cover; border-radius: 5px; background: #000; }
-    .src-card span { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .src-card:hover {
+      border-color: var(--border-strong);
+      background: #f8fafc;
+    }
+    .src-card.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .src-card img {
+      width: 100%;
+      height: 82px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #e2e8f0;
+      border: 1px solid var(--border);
+    }
+    .src-card span {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .region-box {
-      padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px;
-      background: rgba(14, 165, 233, 0.12); display: none;
-      align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--accent-border);
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .opts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
     .rec-panel {
-      display: none; flex-direction: column; align-items: center; justify-content: center;
-      gap: 14px; flex: 1; padding: 16px;
-      border: 1px solid var(--danger); border-radius: 12px; background: rgba(239, 68, 68, 0.08);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex: 1;
+      padding: 18px;
+      border: 1px solid var(--danger-border);
+      border-radius: 12px;
+      background: var(--danger-soft);
     }
     .rec-timer {
-      font-size: 36px; font-weight: 800; font-family: ui-monospace, monospace;
-      display: flex; align-items: center; gap: 10px;
+      font-size: 38px;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--fg);
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
-    .rec-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--danger); animation: blink 1s infinite; }
-    .rec-dot.paused { background: var(--warn); animation: none; }
+    .rec-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--danger);
+      animation: blink 1s infinite;
+    }
+    .rec-dot.paused {
+      background: var(--warn);
+      animation: none;
+    }
     @keyframes blink { 50% { opacity: 0.25; } }
     .done-box {
-      display: none; flex-direction: column; gap: 10px; padding: 12px;
-      border: 1px solid var(--ok); border-radius: 10px; background: rgba(34, 197, 94, 0.1);
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--ok-border);
+      border-radius: 12px;
+      background: var(--ok-soft);
+      color: #166534;
     }
-    .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
   </style>
 </head>
 <body>
   <div class="head">
-    <h2>🎥 Quay video màn hình</h2>
+    <div class="head-title">
+      <div class="head-badge">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>
+      </div>
+      <h2>Quay video màn hình</h2>
+    </div>
     <div style="display:flex;gap:6px">
-      <button id="btn-pick-region" title="Kéo chuột khoanh một vùng bất kỳ để quay">✂ Chọn vùng quay</button>
-      <button id="btn-refresh" title="Làm mới danh sách màn hình & cửa sổ">⟳</button>
+      <button id="btn-pick-region" title="Kéo chuột khoanh một vùng bất kỳ trên mọi màn hình để quay">
+        <svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+        <span>Khoanh vùng quay</span>
+      </button>
+      <button id="btn-refresh" title="Làm mới danh sách màn hình & cửa sổ" style="padding:6px 9px">⟳</button>
     </div>
   </div>
 
   <div id="region-box" class="region-box">
     <span id="region-label">Vùng chọn</span>
-    <button id="btn-clear-region" style="padding:3px 8px">Quay toàn màn hình</button>
+    <button id="btn-clear-region" style="padding:4px 10px">Đổi sang chọn màn hình</button>
   </div>
 
   <div id="src-list" class="src-list"></div>
@@ -65,36 +193,36 @@
   <div id="setup-opts" class="opts">
     <label class="check"><input id="chk-mic" type="checkbox" checked /> Ghi âm Microphone</label>
     <label style="display:flex;align-items:center;gap:6px">
-      <span class="muted">FPS:</span>
+      <span class="muted" style="font-weight:600">Tốc độ khung hình:</span>
       <select id="sel-fps">
-        <option value="15">15 (siêu nhẹ)</option>
-        <option value="30" selected>30 (chuẩn)</option>
-        <option value="60">60 (mượt)</option>
+        <option value="15">15 FPS (siêu nhẹ)</option>
+        <option value="30" selected>30 FPS (chuẩn)</option>
+        <option value="60">60 FPS (siêu mượt)</option>
       </select>
     </label>
   </div>
 
   <div id="rec-panel" class="rec-panel">
     <div class="rec-timer"><span id="rec-dot" class="rec-dot"></span><span id="rec-clock">00:00</span></div>
-    <div id="rec-info" class="muted">Đang quay màn hình…</div>
-    <div style="display:flex;gap:8px">
+    <div id="rec-info" class="muted" style="font-weight:500">Đang quay màn hình…</div>
+    <div style="display:flex;gap:10px">
       <button id="btn-pause">⏸ Tạm dừng</button>
       <button id="btn-stop" class="danger">⏹ Dừng & Lưu video</button>
     </div>
   </div>
 
   <div id="done-box" class="done-box">
-    <div id="done-msg" style="font-weight:600">✓ Đã lưu video thành công!</div>
+    <div id="done-msg" style="font-weight:700;font-size:13.5px">✓ Đã lưu video thành công!</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="btn-play" class="primary">▶ Xem lại video</button>
-      <button id="btn-reveal">📂 Mở thư mục chứa file</button>
+      <button id="btn-reveal">Mở thư mục chứa file</button>
       <button id="btn-again">Quay video mới</button>
     </div>
   </div>
 
   <div id="setup-actions" class="actions">
-    <span id="err-msg" class="muted" style="color:#f87171"></span>
-    <button id="btn-start" class="danger">⏺ Bắt đầu quay</button>
+    <span id="err-msg" class="muted" style="color:#dc2626;font-weight:500"></span>
+    <button id="btn-start" class="danger" style="padding:8px 16px;font-size:13.5px">⏺ Bắt đầu quay</button>
   </div>
 
   <script src="recorder.js"></script>

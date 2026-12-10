@@ -1,0 +1,164 @@
+import type { Rect } from './types';
+
+export interface DisplayLike {
+  id: number;
+  label?: string;
+  bounds: { x: number; y: number; width: number; height: number };
+  scaleFactor: number;
+  internal?: boolean;
+}
+
+export interface ScreenSourceLike {
+  id: string;
+  name: string;
+  display_id?: string;
+}
+
+export interface ScreenSourceMatch<T extends ScreenSourceLike> {
+  source: T;
+  /** True nếu desktopCapturer chỉ trả về 1 source gộp toàn bộ virtual desktop (hay gặp trên Linux X11) */
+  isCombinedVirtualDesktop: boolean;
+}
+
+/** Tính khung bao (virtual desktop bounds) chứa tất cả các màn hình */
+export function computeVirtualBounds(displays: DisplayLike[]): Rect {
+  if (!displays.length) return { x: 0, y: 0, w: 0, h: 0 };
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const d of displays) {
+    minX = Math.min(minX, d.bounds.x);
+    minY = Math.min(minY, d.bounds.y);
+    maxX = Math.max(maxX, d.bounds.x + d.bounds.width);
+    maxY = Math.max(maxY, d.bounds.y + d.bounds.height);
+  }
+  return {
+    x: minX,
+    y: minY,
+    w: Math.max(1, maxX - minX),
+    h: Math.max(1, maxY - minY),
+  };
+}
+
+/** Tính kích thước thumbnail vật lý tối ưu để chụp sắc nét các màn hình */
+export function computeCaptureThumbnailSize(
+  displays: DisplayLike[],
+  sourceCount: number,
+): { width: number; height: number } {
+  if (!displays.length) return { width: 1920, height: 1080 };
+  // Nếu chỉ có 1 source cho nhiều màn hình => X11 gộp toàn bộ virtual desktop
+  if (sourceCount === 1 && displays.length > 1) {
+    const vb = computeVirtualBounds(displays);
+    const maxScale = Math.max(...displays.map((d) => d.scaleFactor || 1));
+    return {
+      width: Math.max(1, Math.round(vb.w * maxScale)),
+      height: Math.max(1, Math.round(vb.h * maxScale)),
+    };
+  }
+  let maxW = 1;
+  let maxH = 1;
+  for (const d of displays) {
+    const sf = d.scaleFactor || 1;
+    maxW = Math.max(maxW, Math.round(d.bounds.width * sf));
+    maxH = Math.max(maxH, Math.round(d.bounds.height * sf));
+  }
+  return { width: maxW, height: maxH };
+}
+
+/**
+ * Tìm source màn hình tương ứng chính xác với `target` display từ danh sách `desktopCapturer.getSources`.
+ * Khắc phục lỗi trên Windows/Linux khi `display_id` rỗng hoặc X11 chỉ trả 1 source gộp nhiều màn hình.
+ */
+export function matchScreenSourceForDisplay<T extends ScreenSourceLike>(
+  target: DisplayLike,
+  allDisplays: DisplayLike[],
+  sources: T[],
+  primaryDisplayId?: number,
+): ScreenSourceMatch<T> | null {
+  if (!sources.length) return null;
+
+  // 1. Khớp trực tiếp theo display_id (chuẩn nhất khi OS cung cấp)
+  const targetIdStr = String(target.id);
+  const byDisplayId = sources.find((s) => s.display_id && String(s.display_id).trim() === targetIdStr);
+  if (byDisplayId) {
+    return { source: byDisplayId, isCombinedVirtualDesktop: false };
+  }
+
+  // 2. Trường hợp nhiều màn hình nhưng OS chỉ trả về 1 source gộp toàn bộ desktop (X11/Wayland)
+  if (sources.length === 1 && allDisplays.length > 1) {
+    return { source: sources[0], isCombinedVirtualDesktop: true };
+  }
+
+  // 3. Khớp theo tên nhãn màn hình (label) nếu có
+  const label = (target.label || '').trim().toLowerCase();
+  if (label) {
+    const byLabel = sources.find((s) => (s.name || '').toLowerCase().includes(label));
+    if (byLabel) {
+      return { source: byLabel, isCombinedVirtualDesktop: false };
+    }
+  }
+
+  // 4. Khớp theo thứ tự màn hình gốc của OS (screen.getAllDisplays khớp 1-1 với XRandR/EnumDisplayMonitors)
+  // Không tự ý đảo primary lên đầu vì trên Linux X11/Windows màn primary có thể nằm ở vị trí thứ 2.
+  const idx = Math.max(0, allDisplays.findIndex((d) => d.id === target.id));
+
+  // Thử khớp theo vị trí mảng trực tiếp khi số lượng source khớp số lượng màn hình
+  if (sources.length === allDisplays.length && sources[idx]) {
+    return { source: sources[idx], isCombinedVirtualDesktop: false };
+  }
+
+  // Fallback: thử khớp số thứ tự trong tên: "Screen 1" / "Display 2" / "Màn hình 2" (1-based)
+  const oneBased = idx + 1;
+  const byNumberName = sources.find((s) => {
+    const m = /(?:screen|display|monitor|màn hình)\s*(\d+)/i.exec(s.name || '');
+    return m && Number(m[1]) === oneBased;
+  });
+  if (byNumberName) {
+    return { source: byNumberName, isCombinedVirtualDesktop: false };
+  }
+
+  // Fallback: thử khớp theo chỉ số trong source.id dạng "screen:<n>:0"
+  const bySourceIndex = sources.find((s) => {
+    const m = /^screen:(\d+):/i.exec(s.id || '');
+    return m && Number(m[1]) === idx;
+  });
+  if (bySourceIndex) {
+    return { source: bySourceIndex, isCombinedVirtualDesktop: false };
+  }
+
+  // 5. Fallback cuối cùng theo vị trí mảng (ưu tiên primary nếu truyền vào)
+  const orderedDisplays = [...allDisplays];
+  if (typeof primaryDisplayId === 'number') {
+    orderedDisplays.sort((a, b) => {
+      if (a.id === primaryDisplayId) return -1;
+      if (b.id === primaryDisplayId) return 1;
+      return a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y;
+    });
+  }
+  const fallbackIdx = Math.max(0, orderedDisplays.findIndex((d) => d.id === target.id));
+  const byPos = sources[fallbackIdx] || sources[idx] || sources[0];
+  return { source: byPos, isCombinedVirtualDesktop: false };
+}
+
+/**
+ * Cắt tọa độ pixel của 1 màn hình từ ảnh chụp gộp toàn bộ virtual desktop.
+ */
+export function computeVirtualCropRect(
+  target: DisplayLike,
+  allDisplays: DisplayLike[],
+  imageWidth: number,
+  imageHeight: number,
+): Rect {
+  const vb = computeVirtualBounds(allDisplays);
+  if (vb.w <= 0 || vb.h <= 0 || imageWidth <= 0 || imageHeight <= 0) {
+    return { x: 0, y: 0, w: Math.max(1, imageWidth), h: Math.max(1, imageHeight) };
+  }
+  const sx = imageWidth / vb.w;
+  const sy = imageHeight / vb.h;
+  const x = Math.max(0, Math.min(imageWidth - 1, Math.round((target.bounds.x - vb.x) * sx)));
+  const y = Math.max(0, Math.min(imageHeight - 1, Math.round((target.bounds.y - vb.y) * sy)));
+  const x2 = Math.max(x + 1, Math.min(imageWidth, Math.round((target.bounds.x + target.bounds.width - vb.x) * sx)));
+  const y2 = Math.max(y + 1, Math.min(imageHeight, Math.round((target.bounds.y + target.bounds.height - vb.y) * sy)));
+  return { x, y, w: x2 - x, h: y2 - y };
+}

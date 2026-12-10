@@ -3,58 +3,233 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SnapPod — Chụp màn hình</title>
+  <title>SnapPod — Chụp màn hình, ghi chú &amp; quay video</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="stylesheet" href="site-pages.css" />
 </head>
 <body>
-  <nav class="suite">
+  <nav class="suite" aria-label="Bộ công cụ Pod">
     <a href="https://offitpod.pages.dev">OffitPod</a>
     <a class="on" href="https://snappod.pages.dev">SnapPod</a>
     <a href="https://keypod.pages.dev">KeyPod</a>
   </nav>
+
   <header class="top">
-    <a class="brand" href="index.html">SnapPod</a>
+    <a class="brand" href="index.html">
+      <img src="icon.svg" alt="" width="28" height="28" />
+      <span>SnapPod</span>
+    </a>
     <nav class="nav">
+      <a href="#tinh-nang" class="hide-sm">Tính năng</a>
+      <a href="#phim-tat" class="hide-sm">Phím tắt</a>
       <a href="huong-dan.html">Hướng dẫn</a>
       <a href="download.html" class="btn-nav">Tải về</a>
     </nav>
   </header>
+
   <div class="hero-band">
     <section class="hero">
       <div>
-        <p class="kicker">Chụp · ghi chú · quay</p>
+        <p class="kicker"><span class="kicker-dot"></span>Chụp · Ghi chú · Quay · Hút màu</p>
         <h1>Chụp màn hình, khoanh chỗ cần nói, gửi ngay</h1>
-        <p class="sub">Dùng khi hướng dẫn đồng nghiệp, báo lỗi, gửi khách hàng: chụp vùng, vẽ mũi tên, đánh số bước, làm mờ thông tin nhạy cảm, hoặc quay video màn hình. Chạy trên máy bạn.</p>
+        <p class="sub">Dùng khi hướng dẫn đồng nghiệp, báo lỗi hay gửi khách hàng: chụp vùng, chụp toàn màn theo con trỏ trên nhiều màn hình, vẽ mũi tên, đánh số bước, làm mờ thông tin nhạy cảm hoặc quay video. Nhẹ, sáng rõ và chạy hoàn toàn trên máy bạn.</p>
         <div class="row">
-          <a class="btn js-dl" href="download.html">Tải về</a>
-          <a class="btn ghost" href="huong-dan.html">Cách dùng</a>
+          <a class="btn js-dl" href="download.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Tải SnapPod</span>
+          </a>
+          <a class="btn ghost" href="huong-dan.html">Xem cách dùng</a>
+        </div>
+        <div class="hero-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            Chạy offline, không tải ảnh lên mạng
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            Hỗ trợ Windows &amp; Linux
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            Hỗ trợ đa màn hình
+          </span>
         </div>
       </div>
-      <aside class="viewfinder">
-        <h3>Khung ngắm</h3>
-        <p>Vùng chọn · Toàn màn hình · Cửa sổ · Hẹn giờ</p>
-        <p>Vẽ: mũi tên, khung, số ①②③, chữ, làm mờ</p>
-        <p>Chép ảnh một phím, lưu PNG/JPG</p>
+
+      <aside class="preview-stage" aria-label="Minh họa giao diện SnapPod">
+        <div class="mock-toolbar">
+          <span class="mock-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="mock-pill active">Vùng chọn</span>
+          <span class="mock-pill">Toàn màn</span>
+          <span class="mock-pill">Cửa sổ</span>
+          <span class="mock-pill rec"><span class="mock-dot"></span>Quay</span>
+          <span class="mock-pill">Hút màu</span>
+        </div>
+
+        <div class="mock-canvas">
+          <div class="mock-window">
+            <div class="mock-win-bar"><span></span><span></span><span></span></div>
+            <div class="mock-line w-60"></div>
+            <div class="mock-line w-85"></div>
+            <div class="mock-secret-row">
+              <span>Mã xác thực / Mật khẩu</span>
+              <span class="mock-blur">•••• •••• ••••</span>
+            </div>
+          </div>
+
+          <div class="mock-selection">
+            <span class="mock-corner tl"></span>
+            <span class="mock-corner tr"></span>
+            <span class="mock-corner bl"></span>
+            <span class="mock-corner br"></span>
+          </div>
+
+          <svg class="mock-arrow" viewBox="0 0 64 32" fill="none" aria-hidden="true">
+            <path d="M58 6 C 42 8, 28 14, 8 24" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+            <path d="M16 14 L 7 24 L 20 26" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="mock-badge-step s1">1</span>
+          <span class="mock-badge-step s2">2</span>
+          <span class="mock-size-tag">1280 × 720 px</span>
+        </div>
+
+        <div class="preview-foot">
+          <span>Ghi chú tức thì · Chép <kbd>Ctrl+C</kbd> hoặc lưu PNG/JPG</span>
+          <span class="preview-chip">v1.0.1</span>
+        </div>
       </aside>
     </section>
   </div>
+
   <main class="wrap">
-    <h2>Làm được gì</h2>
-    <div class="grid">
-      <div class="card"><h3>Chụp</h3><p>Kéo chọn vùng, chụp cả màn hình, chọn cửa sổ, hoặc hẹn vài giây rồi chụp.</p></div>
-      <div class="card"><h3>Ghi chú trên ảnh</h3><p>Mũi tên, khung, khoanh tròn, đánh số bước, chữ, bút tô, làm mờ mật khẩu.</p></div>
-      <div class="card"><h3>Quay màn hình</h3><p>Cả màn, một cửa sổ hoặc một vùng. Có thể bật micro.</p></div>
-      <div class="card"><h3>Hút màu</h3><p>Phóng to từng điểm ảnh, bấm để chép mã màu.</p></div>
+    <section class="section" id="tinh-nang">
+      <div class="section-head">
+        <h2>Làm được gì với SnapPod</h2>
+        <p class="sub">Gọn nhẹ trong một thanh công cụ nổi — đủ mọi thao tác chụp, chú thích và quay video hàng ngày.</p>
+      </div>
+      <div class="grid">
+        <div class="card hoverable">
+          <div class="ico sky">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+              <path d="M4 16v2a2 2 0 0 0 2 2h2" />
+              <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+              <path d="M16 20h2a2 2 0 0 0 2-2v-2" />
+              <rect x="8" y="8" width="8" height="8" rx="1.5" />
+            </svg>
+          </div>
+          <h3>Chụp linh hoạt, chuẩn đa màn hình</h3>
+          <p>Kéo chọn vùng chính xác với đường gióng chữ thập, chụp toàn màn theo màn hình chứa con trỏ chuột, chọn cửa sổ hoặc hẹn giờ 3–15 giây để kịp mở menu.</p>
+        </div>
+
+        <div class="card hoverable">
+          <div class="ico indigo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </div>
+          <h3>Ghi chú trực quan trên ảnh</h3>
+          <p>Vẽ mũi tên, khung, khoanh tròn, đánh số bước ①②③, chèn chữ, bút tô nổi bật và làm mờ nhanh mật khẩu hay số tài khoản trước khi gửi.</p>
+        </div>
+
+        <div class="card hoverable">
+          <div class="ico rose">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="6" width="14" height="12" rx="2.5" />
+              <path d="m22 8-6 4 6 4V8Z" />
+            </svg>
+          </div>
+          <h3>Quay video màn hình mượt</h3>
+          <p>Quay cả màn hình, một cửa sổ hoặc vùng kéo chọn. Hỗ trợ bật micro khi cần thuyết minh, tạm dừng bất cứ lúc nào và lưu trực tiếp trên máy.</p>
+        </div>
+
+        <div class="card hoverable">
+          <div class="ico amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m2 22 1-1h3l9-9" />
+              <path d="M3 21v-3l9-9" />
+              <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+            </svg>
+          </div>
+          <h3>Hút màu từng điểm ảnh</h3>
+          <p>Kính lúp phóng to trực tiếp quanh con trỏ chuột trên mọi màn hình — chỉ cần bấm để chép ngay mã màu #HEX vào bộ nhớ tạm.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Ba bước xong việc</h2>
+        <p class="sub">Không cần tài khoản, không upload đám mây — mọi thao tác diễn ra tức thì trên máy bạn.</p>
+      </div>
+      <div class="grid3">
+        <div class="card">
+          <div class="step-num">1</div>
+          <h3>Chụp bằng phím tắt hoặc thanh nổi</h3>
+          <p>Nhấn <kbd>Ctrl+Shift+S</kbd> để kéo chọn vùng, <kbd>Ctrl+Shift+F</kbd> để chụp màn hình đang trỏ chuột hoặc bấm trực tiếp trên thanh nổi.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">2</div>
+          <h3>Khoanh điểm cần chú ý</h3>
+          <p>Ảnh mở ngay trong trình biên tập sáng rõ: thêm mũi tên, đánh số bước và làm mờ nhanh những dữ liệu riêng tư.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">3</div>
+          <h3>Dán vào chat hoặc lưu file</h3>
+          <p>Nhấn <kbd>Ctrl+C</kbd> để dán thẳng vào Zalo, Slack, email hoặc nhấn <kbd>Ctrl+S</kbd> để lưu dạng PNG/JPG sắc nét.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="phim-tat">
+      <div class="section-head">
+        <h2>Phím tắt nhanh</h2>
+        <p class="sub">Gọi SnapPod ở bất kỳ cửa sổ nào mà không cần chuyển ứng dụng.</p>
+      </div>
+      <div class="shortcut-grid">
+        <div class="shortcut-item"><span>Chụp vùng tự chọn</span><kbd>Ctrl+Shift+S</kbd></div>
+        <div class="shortcut-item"><span>Chụp toàn màn hình theo con trỏ</span><kbd>Ctrl+Shift+F</kbd></div>
+        <div class="shortcut-item"><span>Quay video màn hình</span><kbd>Ctrl+Shift+R</kbd></div>
+        <div class="shortcut-item"><span>Hút mã màu #HEX</span><kbd>Ctrl+Shift+K</kbd></div>
+      </div>
+    </section>
+
+    <div class="cta">
+      <div>
+        <h2>Sẵn sàng chụp gọn, nói rõ hơn?</h2>
+        <p>Tải bản cài cho Windows (.exe) hoặc Linux (.deb) — dung lượng nhẹ khoảng 80 MB.</p>
+      </div>
+      <div class="row">
+        <a class="btn js-dl" href="download.html">Tải về ngay</a>
+        <a class="btn ghost" href="huong-dan.html">Đọc hướng dẫn</a>
+      </div>
     </div>
   </main>
+
   <footer class="site">
     <div class="foot-inner">
-      <div>SnapPod — chụp màn hình trên máy.</div>
-      <div><a href="huong-dan.html">Hướng dẫn</a><a href="download.html">Tải về</a></div>
-      <div><a href="https://offitpod.pages.dev">OffitPod</a><a href="https://keypod.pages.dev">KeyPod</a></div>
+      <div>
+        <div class="foot-title">SnapPod</div>
+        <p>Công cụ chụp màn hình, ghi chú ảnh &amp; quay video chạy trực tiếp trên máy bạn.</p>
+      </div>
+      <div>
+        <div class="foot-title">Liên kết</div>
+        <a href="huong-dan.html">Hướng dẫn sử dụng</a>
+        <a href="download.html">Tải bản cài đặt</a>
+      </div>
+      <div>
+        <div class="foot-title">Bộ công cụ Pod</div>
+        <a href="https://offitpod.pages.dev">OffitPod — Văn phòng</a>
+        <a href="https://keypod.pages.dev">KeyPod — Gõ tiếng Việt</a>
+      </div>
     </div>
   </footer>
+
   <script>
     (function () {
       var win = 'https://github.com/phuclt093/SnapPod/releases/download/v1.0.1/SnapPod-Setup-1.0.1.exe';

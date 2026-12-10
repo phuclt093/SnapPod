@@ -5,158 +5,483 @@
   <title>SnapPod</title>
   <link rel="stylesheet" href="common.css" />
   <style>
-    html, body { width: 100%; height: 100%; overflow: hidden; }
-    body { border: 1px solid #334155; border-radius: 10px; display: flex; flex-direction: column; }
-    .bar {
-      height: 56px;
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--surface); }
+    body {
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
       display: flex;
-      align-items: center;
-      gap: 5px;
-      padding: 6px 10px;
-      background: linear-gradient(180deg, #162238, #0f172a);
-      flex-shrink: 0;
+      flex-direction: column;
     }
-    .drag-handle {
-      -webkit-app-region: drag;
+    .bar {
+      height: 74px;
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px 4px 2px;
+      padding: 8px 10px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      flex-shrink: 0;
       cursor: grab;
-      font-weight: 700;
-      font-size: 13px;
-      color: #e2e8f0;
-      border-right: 1px solid var(--border);
+    }
+    .bar.dragging,
+    .drag-handle.dragging,
+    .panel-head.dragging {
+      cursor: grabbing !important;
+    }
+    .drag-handle {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 54px;
+      padding: 6px 10px 6px 7px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: grab;
       margin-right: 2px;
       white-space: nowrap;
       flex-shrink: 0;
+      transition: background .12s ease, border-color .12s ease, box-shadow .12s ease;
     }
-    .brand-dot {
-      width: 11px; height: 11px; border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #f87171, #dc2626);
-      box-shadow: 0 0 0 2px #fff;
+    .drag-handle:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    .drag-handle.dragging {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16);
+    }
+    .drag-grip {
+      display: grid;
+      grid-template-columns: repeat(2, 3.5px);
+      gap: 3px;
+      padding: 2px 1px;
       flex-shrink: 0;
     }
-    .tbtn {
-      width: 36px; height: 36px; padding: 0;
-      border-radius: 8px; flex-shrink: 0;
-      color: #e2e8f0;
+    .drag-grip i {
+      width: 3.5px;
+      height: 3.5px;
+      border-radius: 50%;
+      background: #94a3b8;
+      display: block;
     }
-    .tbtn svg { width: 18px; height: 18px; display: block; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-    .tbtn.rec { color: #f87171; }
-    .tbtn.rec:hover { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #fecaca; }
-    .sep { width: 1px; height: 24px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+    .drag-handle:hover .drag-grip i,
+    .drag-handle.dragging .drag-grip i {
+      background: var(--accent);
+    }
+    .brand-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--fg);
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 10px;
+      color: var(--fg3);
+      font-weight: 600;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #38bdf8, #0284c7);
+      box-shadow: 0 0 0 2px #e0f2fe;
+      flex-shrink: 0;
+    }
+    .abtn {
+      height: 54px;
+      min-width: 68px;
+      padding: 6px 9px;
+      border-radius: 10px;
+      flex-direction: column;
+      gap: 3px;
+      border: 1px solid transparent;
+      background: transparent;
+      box-shadow: none;
+      color: var(--fg);
+      flex-shrink: 0;
+    }
+    .abtn:hover {
+      background: var(--surface2);
+      border-color: var(--border-strong);
+    }
+    .abtn svg {
+      width: 19px;
+      height: 19px;
+      display: block;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .abtn span {
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .abtn.featured {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-hover);
+    }
+    .abtn.featured:hover {
+      background: #bae6fd;
+      border-color: var(--accent);
+    }
+    .abtn.rec {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: #b91c1c;
+    }
+    .abtn.rec:hover {
+      background: #fee2e2;
+      border-color: #f87171;
+    }
+    .abtn.open-state {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-hover);
+    }
+    .sep {
+      width: 1px;
+      height: 36px;
+      background: var(--border);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+    .util-col {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .ubtn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--fg2);
+      box-shadow: none;
+    }
+    .ubtn:hover {
+      background: var(--surface2);
+      color: var(--fg);
+      border-color: var(--border-strong);
+    }
+    .ubtn.open-state {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-hover);
+    }
+    .ubtn svg {
+      width: 17px;
+      height: 17px;
+      display: block;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
     .panel {
       display: none;
-      padding: 12px;
+      padding: 14px 16px;
       border-top: 1px solid var(--border);
       background: var(--bg);
       flex: 1;
       overflow-y: auto;
     }
     .panel.open { display: block; }
-    .panel h3 { margin: 0 0 8px; font-size: 13px; color: #e2e8f0; }
-    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .row > label:first-child { min-width: 118px; color: var(--fg2); font-size: 12px; }
-    .grow { flex: 1; min-width: 0; }
-    .src-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .src-card {
-      display: flex; flex-direction: column; gap: 4px; padding: 6px;
-      border: 1px solid var(--border); border-radius: 8px; background: var(--bg2);
-      cursor: pointer; text-align: left;
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      cursor: grab;
     }
-    .src-card:hover { border-color: var(--accent); }
-    .src-card img { width: 100%; height: 92px; object-fit: cover; border-radius: 5px; background: #000; }
-    .src-card span { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .status-line { font-size: 11.5px; color: var(--accent-hover); margin-top: 4px; min-height: 16px; }
+    .panel-head h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--fg3);
+      margin: 8px 0 8px;
+    }
+    .display-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .disp-btn {
+      flex: 1;
+      min-width: 165px;
+      justify-content: flex-start;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      text-align: left;
+    }
+    .disp-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .disp-btn.cursor-here {
+      border-color: var(--accent);
+      background: #f0f9ff;
+    }
+    .disp-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .disp-name {
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .disp-res {
+      font-size: 11px;
+      color: var(--fg3);
+    }
+    .src-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .src-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 7px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+    }
+    .src-card:hover {
+      border-color: var(--accent);
+      background: #f0f9ff;
+    }
+    .src-card img {
+      width: 100%;
+      height: 92px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #e2e8f0;
+      border: 1px solid var(--border);
+    }
+    .src-card span {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+    .row:last-child { margin-bottom: 0; }
+    .row > label:first-child {
+      min-width: 112px;
+      color: var(--fg2);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .grow { flex: 1; min-width: 0; }
+    .shortcuts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 12px;
+      font-size: 12px;
+      color: var(--fg2);
+    }
+    .sc-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .status-line {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ok);
+      min-height: 18px;
+    }
+    .footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+    }
   </style>
 </head>
 <body>
-  <div id="bar" class="bar">
-    <div class="drag-handle" title="Kéo để di chuyển thanh công cụ SnapPod">
-      <span class="brand-dot"></span><span>SnapPod</span>
+  <div id="bar" class="bar" data-drag-zone="true">
+    <div id="drag-handle" class="drag-handle" data-drag-zone="true" title="Giữ chuột trái tại đây để kéo rê thanh SnapPod sang bất kỳ vị trí hoặc màn hình nào">
+      <div class="drag-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="brand-col">
+        <div class="brand-row"><span class="brand-dot"></span><span>SnapPod</span></div>
+        <div class="brand-sub">Kéo để di chuyển</div>
+      </div>
     </div>
-    <button id="btn-region" class="tbtn" title="Chụp vùng chọn (Ctrl+Shift+S)">
+
+    <button id="btn-region" class="abtn featured" title="Chụp vùng chọn trên bất kỳ màn hình nào (Ctrl+Shift+S)">
       <svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <span>Chụp vùng</span>
     </button>
-    <button id="btn-full" class="tbtn" title="Chụp toàn màn hình (Ctrl+Shift+F)">
+
+    <button id="btn-full" class="abtn" title="Chụp toàn màn hình theo con trỏ chuột (Ctrl+Shift+F)">
       <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      <span>Toàn màn</span>
     </button>
-    <button id="btn-win" class="tbtn" title="Chụp một cửa sổ đang mở">
+
+    <button id="btn-win" class="abtn" title="Chọn chụp từng màn hình hoặc cửa sổ đang mở">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg>
+      <span>Màn / Cửa sổ</span>
     </button>
-    <button id="btn-delay" class="tbtn" title="Hẹn giờ chụp vùng chọn (3 giây)">
+
+    <button id="btn-delay" class="abtn" title="Hẹn giờ rồi chụp vùng chọn (kịp mở menu hoặc di sang màn hình khác)">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M12 2v3"/></svg>
+      <span id="lbl-delay">Hẹn 3s</span>
     </button>
+
     <div class="sep"></div>
-    <button id="btn-rec" class="tbtn rec" title="Quay video màn hình (Ctrl+Shift+R)">
+
+    <button id="btn-rec" class="abtn rec" title="Quay video màn hình hoặc khoanh vùng quay (Ctrl+Shift+R)">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>
+      <span>Quay phim</span>
     </button>
-    <button id="btn-color" class="tbtn" title="Hút màu màn hình — lấy mã #HEX (Ctrl+Shift+K)">
+
+    <button id="btn-color" class="abtn" title="Hút màu trên mọi màn hình — lấy mã #HEX (Ctrl+Shift+K)">
       <svg viewBox="0 0 24 24"><path d="M19 5a2.83 2.83 0 0 0-4 0l-2 2-1.5-1.5-1.5 1.5L11.5 8.5 4 16v4h4l7.5-7.5L17 14l1.5-1.5L17 11l2-2a2.83 2.83 0 0 0 0-4z"/></svg>
+      <span>Hút màu</span>
     </button>
+
     <div class="sep"></div>
-    <button id="btn-folder" class="tbtn" title="Mở thư mục lưu ảnh & video">
-      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-    </button>
-    <button id="btn-settings" class="tbtn" title="Cài đặt SnapPod">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    </button>
-    <button id="btn-hide" class="tbtn" title="Thu gọn xuống khay hệ thống">
-      <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
-    </button>
+
+    <div class="util-col">
+      <button id="btn-folder" class="ubtn" title="Mở thư mục lưu ảnh & video">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      </button>
+      <button id="btn-settings" class="ubtn" title="Cài đặt SnapPod">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button id="btn-hide" class="ubtn" title="Thu gọn xuống khay hệ thống">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+      </button>
+    </div>
   </div>
 
-  <!-- Panel chọn cửa sổ -->
+  <!-- Panel chọn màn hình & cửa sổ -->
   <div id="panel-windows" class="panel">
-    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-      <h3 style="margin:0">Chọn cửa sổ cần chụp</h3>
-      <button id="btn-win-close" style="padding:3px 8px">Đóng</button>
+    <div class="panel-head" data-drag-zone="true">
+      <h3>Chọn màn hình hoặc cửa sổ để chụp</h3>
+      <div style="display:flex;gap:6px">
+        <button id="btn-win-refresh" style="padding:4px 9px">Làm mới</button>
+        <button id="btn-win-close" style="padding:4px 9px">Đóng</button>
+      </div>
     </div>
+    <div class="section-title">Chụp nhanh theo màn hình</div>
+    <div id="disp-row" class="display-row"></div>
+    <div class="section-title">Cửa sổ ứng dụng đang mở</div>
     <div id="win-grid" class="src-grid"></div>
   </div>
 
   <!-- Panel cài đặt -->
   <div id="panel-settings" class="panel">
-    <div class="row" style="justify-content: space-between;">
-      <h3 style="margin:0">Cài đặt SnapPod</h3>
-      <button id="btn-set-close" style="padding:3px 8px">Đóng</button>
+    <div class="panel-head" data-drag-zone="true">
+      <h3>Cài đặt SnapPod</h3>
+      <button id="btn-set-close" style="padding:4px 10px">Đóng</button>
     </div>
-    <div class="row">
-      <label>Thư mục lưu:</label>
-      <input id="in-dir" type="text" class="grow" readonly />
-      <button id="btn-pick-dir">Chọn…</button>
+
+    <div class="card-box">
+      <div class="row">
+        <label>Thư mục lưu:</label>
+        <input id="in-dir" type="text" class="grow" readonly />
+        <button id="btn-pick-dir">Đổi…</button>
+      </div>
+      <div class="row">
+        <label>Định dạng ảnh:</label>
+        <select id="sel-fmt">
+          <option value="png">PNG (sắc nét nhất)</option>
+          <option value="jpeg">JPEG (dung lượng nhẹ)</option>
+        </select>
+        <label style="min-width:auto;margin-left:8px;color:var(--fg2)">Hẹn giờ (giây):</label>
+        <input id="in-delay" type="number" min="1" max="15" style="width:62px" />
+      </div>
     </div>
-    <div class="row">
-      <label>Định dạng ảnh:</label>
-      <select id="sel-fmt">
-        <option value="png">PNG (nét nhất)</option>
-        <option value="jpeg">JPEG (nhẹ hơn)</option>
-      </select>
-      <label style="min-width:auto">Hẹn giờ (giây):</label>
-      <input id="in-delay" type="number" min="1" max="15" style="width:58px" />
+
+    <div class="card-box">
+      <div class="row">
+        <label class="check"><input id="chk-copy" type="checkbox" /> Tự chép ảnh vào Clipboard sau khi chụp (dán bằng Ctrl+V)</label>
+      </div>
+      <div class="row">
+        <label class="check"><input id="chk-editor" type="checkbox" /> Mở trình chỉnh sửa & ghi chú ngay sau khi chụp</label>
+      </div>
+      <div class="row">
+        <label class="check"><input id="chk-mic" type="checkbox" /> Mặc định bật ghi âm Microphone khi quay video</label>
+      </div>
+      <div class="row">
+        <label class="check"><input id="chk-autostart" type="checkbox" /> Tự khởi động SnapPod khi mở máy</label>
+      </div>
     </div>
-    <div class="row">
-      <label class="check"><input id="chk-copy" type="checkbox" /> Tự chép ảnh vào Clipboard sau khi chụp</label>
+
+    <div class="card-box">
+      <div class="section-title" style="margin-top:0">Phím tắt nhanh (hoạt động trên mọi màn hình)</div>
+      <div class="shortcuts-grid">
+        <div class="sc-item"><span>Chụp vùng chọn</span><kbd>Ctrl+Shift+S</kbd></div>
+        <div class="sc-item"><span>Toàn màn theo chuột</span><kbd>Ctrl+Shift+F</kbd></div>
+        <div class="sc-item"><span>Quay video</span><kbd>Ctrl+Shift+R</kbd></div>
+        <div class="sc-item"><span>Hút màu #HEX</span><kbd>Ctrl+Shift+K</kbd></div>
+      </div>
     </div>
-    <div class="row">
-      <label class="check"><input id="chk-editor" type="checkbox" /> Mở trình chỉnh sửa & ghi chú ngay sau khi chụp</label>
-    </div>
-    <div class="row">
-      <label class="check"><input id="chk-mic" type="checkbox" /> Mặc định bật ghi âm Microphone khi quay video</label>
-    </div>
-    <div class="row">
-      <label class="check"><input id="chk-autostart" type="checkbox" /> Tự khởi động SnapPod khi mở máy</label>
-    </div>
-    <div class="muted" style="margin-top:6px">
-      Phím tắt: <b>Ctrl+Shift+S</b> chụp vùng · <b>Ctrl+Shift+F</b> toàn màn hình · <b>Ctrl+Shift+R</b> quay video · <b>Ctrl+Shift+K</b> hút màu
-    </div>
-    <div id="set-status" class="status-line"></div>
-    <div class="row" style="justify-content: flex-end; margin-top: 8px; margin-bottom: 0;">
-      <button id="btn-quit" class="danger">Thoát hoàn toàn</button>
+
+    <div class="footer-row">
+      <div id="set-status" class="status-line"></div>
+      <button id="btn-quit" class="soft-danger">Thoát hoàn toàn</button>
     </div>
   </div>
 
+  <div id="toast" class="toast"></div>
   <script src="toolbar.js"></script>
 </body>
 </html>

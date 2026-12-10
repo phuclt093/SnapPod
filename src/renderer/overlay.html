@@ -4,42 +4,106 @@
   <meta charset="UTF-8" />
   <title>SnapPod Overlay</title>
   <style>
-    html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; background: #000; cursor: crosshair; user-select: none; font-family: system-ui, -apple-system, sans-serif; }
+    html, body {
+      margin: 0; padding: 0;
+      width: 100vw; height: 100vh;
+      overflow: hidden;
+      background: #000;
+      cursor: crosshair;
+      user-select: none;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    body.mode-fullscreen { cursor: pointer; }
     canvas { display: block; width: 100vw; height: 100vh; }
     .banner {
-      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
-      border: 1px solid rgba(56, 189, 248, 0.65); border-radius: 999px;
-      padding: 6px 16px; font-size: 13px; pointer-events: none;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border: 1px solid rgba(2, 132, 199, 0.4);
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      pointer-events: none;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+      white-space: nowrap;
+      transition: opacity .12s ease, transform .12s ease, border-color .12s ease;
+    }
+    .banner.inactive {
+      opacity: 0.65;
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+    .banner.active-screen {
+      opacity: 1;
+      border-color: #0284c7;
+      box-shadow: 0 10px 30px rgba(2, 132, 199, 0.35);
+    }
+    .banner-pill {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
     }
     .dim-badge {
-      position: fixed; display: none; pointer-events: none;
-      background: rgba(15, 23, 42, 0.92); color: #38bdf8;
-      border: 1px solid #38bdf8; border-radius: 6px;
-      padding: 2px 8px; font-size: 12px; font-weight: 700;
-      font-family: ui-monospace, monospace;
+      position: fixed;
+      display: none;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.96);
+      color: #0369a1;
+      border: 1px solid #0284c7;
+      border-radius: 7px;
+      padding: 3px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
     }
     .loupe {
-      position: fixed; display: none; pointer-events: none;
-      background: rgba(15, 23, 42, 0.95); border: 2px solid #fff;
-      border-radius: 12px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
-      color: #fff; font-family: ui-monospace, monospace; font-size: 12px;
-      flex-direction: column; align-items: center; gap: 6px;
+      position: fixed;
+      display: none;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.97);
+      border: 2px solid #0284c7;
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.3);
+      color: #0f172a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
     }
-    .loupe canvas { width: 120px; height: 120px; border-radius: 8px; image-rendering: pixelated; border: 1px solid #475569; }
+    .loupe canvas {
+      width: 120px;
+      height: 120px;
+      border-radius: 8px;
+      image-rendering: pixelated;
+      border: 1px solid #cbd5e1;
+    }
     .loupe-swatch { display: flex; align-items: center; gap: 6px; font-weight: 700; }
-    .loupe-dot { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #fff; }
+    .loupe-dot { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #cbd5e1; }
   </style>
 </head>
 <body>
   <canvas id="ov"></canvas>
-  <div id="banner" class="banner">Kéo chuột chọn vùng · Esc để hủy</div>
+  <div id="banner" class="banner">
+    <span id="banner-screen" class="banner-pill" style="display:none"></span>
+    <span id="banner-text">Kéo chuột chọn vùng · Esc hoặc chuột phải để hủy</span>
+  </div>
   <div id="dim" class="dim-badge"></div>
   <div id="loupe" class="loupe">
     <canvas id="loupe-cv" width="120" height="120"></canvas>
     <div class="loupe-swatch"><span id="loupe-dot" class="loupe-dot"></span><span id="loupe-hex">#000000</span></div>
-    <div id="loupe-rgb" style="font-size:11px;color:#94a3b8">rgb(0, 0, 0)</div>
+    <div id="loupe-rgb" style="font-size:11px;color:#475569">rgb(0, 0, 0)</div>
   </div>
   <script src="overlay.js"></script>
 </body>

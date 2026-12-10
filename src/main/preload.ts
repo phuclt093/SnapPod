@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { CaptureSourceItem, EditorPayload, OverlayPayload, RecordPayload, Rect, SnapSettings } from '../shared/types';
+import type { CaptureSourceItem, DisplaySummary, EditorPayload, OverlayPayload, RecordPayload, Rect, SnapSettings } from '../shared/types';
 
 export const api = {
   // Cài đặt
@@ -10,7 +10,9 @@ export const api = {
 
   // Chụp màn hình & Hút màu
   captureRegion: (delaySec = 0): Promise<void> => ipcRenderer.invoke('capture:region', delaySec),
-  captureFullscreen: (delaySec = 0): Promise<void> => ipcRenderer.invoke('capture:fullscreen', delaySec),
+  captureFullscreen: (delaySec = 0, displayId?: number, interactive = false): Promise<void> =>
+    ipcRenderer.invoke('capture:fullscreen', { delaySec, displayId, interactive }),
+  getDisplays: (): Promise<DisplaySummary[]> => ipcRenderer.invoke('capture:displays'),
   captureWindowList: (): Promise<CaptureSourceItem[]> => ipcRenderer.invoke('capture:sources'),
   captureSourceById: (sourceId: string): Promise<void> => ipcRenderer.invoke('capture:source', sourceId),
   startColorPicker: (): Promise<void> => ipcRenderer.invoke('capture:color'),
@@ -20,10 +22,19 @@ export const api = {
     ipcRenderer.removeAllListeners('overlay:init');
     ipcRenderer.on('overlay:init', (_ev, payload: OverlayPayload) => fn(payload));
   },
-  finishOverlayRegion: (rect: Rect, croppedDataUrl: string): Promise<void> =>
-    ipcRenderer.invoke('overlay:regionDone', { rect, croppedDataUrl }),
-  finishOverlayRecordRegion: (rect: Rect, sourceId: string, displayWidth: number, displayHeight: number): Promise<void> =>
-    ipcRenderer.invoke('overlay:recordRegionDone', { rect, sourceId, displayWidth, displayHeight }),
+  focusOverlay: (): Promise<void> => ipcRenderer.invoke('overlay:focusSelf'),
+  finishOverlayRegion: (rect: Rect, croppedDataUrl: string, displayId?: number): Promise<void> =>
+    ipcRenderer.invoke('overlay:regionDone', { rect, croppedDataUrl, displayId }),
+  finishOverlayRecordRegion: (
+    rect: Rect,
+    sourceId: string,
+    displayWidth: number,
+    displayHeight: number,
+    displayId?: number,
+  ): Promise<void> =>
+    ipcRenderer.invoke('overlay:recordRegionDone', { rect, sourceId, displayWidth, displayHeight, displayId }),
+  finishOverlayFullscreen: (dataUrl: string, displayId?: number, displayName?: string): Promise<void> =>
+    ipcRenderer.invoke('overlay:fullscreenDone', { dataUrl, displayId, displayName }),
   finishOverlayColor: (hex: string, rgb: string): Promise<void> =>
     ipcRenderer.invoke('overlay:colorDone', { hex, rgb }),
   cancelOverlay: (): Promise<void> => ipcRenderer.invoke('overlay:cancel'),
@@ -51,6 +62,9 @@ export const api = {
 
   // Điều khiển cửa sổ
   resizeToolbar: (width: number, height: number): Promise<void> => ipcRenderer.invoke('window:resizeToolbar', { width, height }),
+  startToolbarDrag: (): void => ipcRenderer.send('window:dragStart'),
+  moveToolbarDrag: (): void => ipcRenderer.send('window:dragMove'),
+  endToolbarDrag: (): void => ipcRenderer.send('window:dragEnd'),
   hideToolbar: (): Promise<void> => ipcRenderer.invoke('window:hideToolbar'),
   quitApp: (): Promise<void> => ipcRenderer.invoke('app:quit'),
   onToast: (fn: (msg: string) => void) => {

@@ -9,7 +9,9 @@ declare global {
 
 const cv = document.getElementById('ov') as HTMLCanvasElement;
 const ctx = cv.getContext('2d')!;
-const banner = document.getElementById('banner') as HTMLDivElement;
+const bannerEl = document.getElementById('banner') as HTMLDivElement;
+const bannerScreen = document.getElementById('banner-screen') as HTMLSpanElement;
+const bannerText = document.getElementById('banner-text') as HTMLSpanElement;
 const dim = document.getElementById('dim') as HTMLDivElement;
 const loupe = document.getElementById('loupe') as HTMLDivElement;
 const loupeCv = document.getElementById('loupe-cv') as HTMLCanvasElement;
@@ -24,6 +26,9 @@ const srcCanvas = document.createElement('canvas');
 const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true })!;
 
 let dragging = false;
+let pointerInside = false;
+let hoverX = -1;
+let hoverY = -1;
 let x0 = 0;
 let y0 = 0;
 let x1 = 0;
@@ -42,7 +47,31 @@ function draw() {
 
   if (payload?.mode === 'color-picker') return;
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  if (payload?.mode === 'capture-fullscreen') {
+    if (pointerInside) {
+      // Màn hình đang có con trỏ: giữ sáng rõ 100% và vẽ khung viền xanh dương nổi bật
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(3, 3, w - 6, h - 6);
+      bannerEl.classList.add('active-screen');
+      bannerEl.classList.remove('inactive');
+      bannerText.textContent = 'Bấm chuột trái (hoặc Enter) để CHỤP TOÀN MÀN HÌNH này · Esc hủy';
+    } else {
+      // Màn hình khác: phủ tối mờ để phân biệt rõ ràng
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
+      ctx.fillRect(0, 0, w, h);
+      bannerEl.classList.remove('active-screen');
+      bannerEl.classList.add('inactive');
+      bannerText.textContent = 'Di con trỏ chuột sang màn hình này để chọn chụp toàn màn hình';
+    }
+    return;
+  }
+
+  // Lớp phủ tối dịu để nổi bật vùng chọn
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
   ctx.fillRect(0, 0, w, h);
 
   if (dragging) {
@@ -53,15 +82,32 @@ function draw() {
       const sy = srcCanvas.height / h;
       ctx.drawImage(bgImg, r.x * sx, r.y * sy, r.w * sx, r.h * sy, r.x, r.y, r.w, r.h);
 
-      ctx.strokeStyle = payload?.mode === 'record-region' ? '#ef4444' : '#38bdf8';
+      const accent = payload?.mode === 'record-region' ? '#ef4444' : '#0284c7';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w, r.h);
+      ctx.strokeStyle = accent;
       ctx.lineWidth = 2;
       ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w, r.h);
 
       dim.style.display = 'block';
       dim.textContent = `${Math.round(r.w * sx)} × ${Math.round(r.h * sy)} px`;
-      dim.style.left = `${Math.min(w - 130, Math.max(8, r.x))}px`;
-      dim.style.top = `${r.y > 32 ? r.y - 28 : r.y + 8}px`;
+      dim.style.left = `${Math.min(w - 140, Math.max(8, r.x))}px`;
+      dim.style.top = `${r.y > 36 ? r.y - 32 : r.y + 10}px`;
     }
+  } else if (pointerInside && hoverX >= 0 && hoverY >= 0) {
+    // Đường gióng chữ thập mảnh giúp căn mép chụp siêu chuẩn
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(0, hoverY + 0.5);
+    ctx.lineTo(w, hoverY + 0.5);
+    ctx.moveTo(hoverX + 0.5, 0);
+    ctx.lineTo(hoverX + 0.5, h);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -78,7 +124,7 @@ function updateColorLoupe(mx: number, my: number): { hex: string; rgb: string } 
   loupeCtx.imageSmoothingEnabled = false;
   loupeCtx.clearRect(0, 0, 120, 120);
   loupeCtx.drawImage(srcCanvas, px - 7, py - 7, 15, 15, 0, 0, 120, 120);
-  loupeCtx.strokeStyle = 'rgba(255,255,255,0.28)';
+  loupeCtx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
   loupeCtx.lineWidth = 1;
   for (let i = 0; i <= 15; i++) {
     const p = i * 8;
@@ -102,12 +148,26 @@ function updateColorLoupe(mx: number, my: number): { hex: string; rgb: string } 
 
 window.snappod.onOverlayInit((p) => {
   payload = p;
-  if (p.mode === 'color-picker') {
-    banner.textContent = 'Di chuột soi màu · Bấm chuột trái để chép mã #HEX · Esc để hủy';
-  } else if (p.mode === 'record-region') {
-    banner.textContent = 'Kéo chuột khoanh vùng cần QUAY VIDEO · Esc để hủy';
+  pointerInside = Boolean(p.initialCursorHere);
+  document.body.classList.toggle('mode-fullscreen', p.mode === 'capture-fullscreen');
+
+  if (p.displayCount > 1) {
+    bannerScreen.textContent = p.displayName;
+    bannerScreen.style.display = 'inline-block';
   } else {
-    banner.textContent = 'Kéo chuột chọn vùng cần CHỤP ẢNH · Esc để hủy';
+    bannerScreen.style.display = 'none';
+  }
+
+  if (p.mode === 'color-picker') {
+    bannerText.textContent = 'Di chuột soi màu · Bấm chuột trái để chép mã #HEX · Esc hủy';
+  } else if (p.mode === 'capture-fullscreen') {
+    bannerText.textContent = pointerInside
+      ? 'Bấm chuột trái (hoặc Enter) để CHỤP TOÀN MÀN HÌNH này · Esc hủy'
+      : 'Di con trỏ chuột sang màn hình này để chọn chụp toàn màn hình';
+  } else if (p.mode === 'record-region') {
+    bannerText.textContent = 'Kéo chuột khoanh vùng cần QUAY VIDEO · Esc hoặc chuột phải để hủy';
+  } else {
+    bannerText.textContent = 'Kéo chuột chọn vùng cần CHỤP ẢNH · Esc hoặc chuột phải để hủy';
   }
 
   const img = new Image();
@@ -121,8 +181,27 @@ window.snappod.onOverlayInit((p) => {
   img.src = p.dataUrl;
 });
 
+cv.addEventListener('mouseenter', () => {
+  pointerInside = true;
+  // Khi di chuột sang màn hình khác, tự động focus overlay màn hình đó để Esc/Enter luôn hoạt động
+  void window.snappod.focusOverlay();
+  draw();
+});
+
+cv.addEventListener('mouseleave', () => {
+  pointerInside = false;
+  if (payload?.mode === 'color-picker') {
+    loupe.style.display = 'none';
+  }
+  if (!dragging) draw();
+});
+
 cv.addEventListener('mousedown', (e) => {
   if (e.button !== 0 || !payload || !bgImg) return;
+  if (payload.mode === 'capture-fullscreen') {
+    void window.snappod.finishOverlayFullscreen(payload.dataUrl, payload.displayId, payload.displayName);
+    return;
+  }
   if (payload.mode === 'color-picker') {
     const { hex, rgb } = updateColorLoupe(e.clientX, e.clientY);
     void window.snappod.finishOverlayColor(hex, rgb);
@@ -136,13 +215,17 @@ cv.addEventListener('mousedown', (e) => {
 
 cv.addEventListener('mousemove', (e) => {
   if (!payload || !bgImg) return;
+  pointerInside = true;
+  hoverX = e.clientX;
+  hoverY = e.clientY;
   if (payload.mode === 'color-picker') {
     updateColorLoupe(e.clientX, e.clientY);
     return;
   }
-  if (!dragging) return;
-  x1 = e.clientX;
-  y1 = e.clientY;
+  if (dragging) {
+    x1 = e.clientX;
+    y1 = e.clientY;
+  }
   draw();
 });
 
@@ -163,7 +246,21 @@ cv.addEventListener('mouseup', (e) => {
   const phys = clampRect({ x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy }, srcCanvas.width, srcCanvas.height);
 
   if (payload.mode === 'record-region') {
-    void window.snappod.finishOverlayRecordRegion(r, payload.sourceId, window.innerWidth, window.innerHeight);
+    if (payload.virtualOffset) {
+      // Quy đổi tọa độ từ màn hình phụ sang hệ tọa độ toàn bộ virtual desktop (Linux X11)
+      const vo = payload.virtualOffset;
+      const totalW = window.innerWidth / vo.wRatio;
+      const totalH = window.innerHeight / vo.hRatio;
+      const virtualRect = {
+        x: vo.xRatio * totalW + r.x,
+        y: vo.yRatio * totalH + r.y,
+        w: r.w,
+        h: r.h,
+      };
+      void window.snappod.finishOverlayRecordRegion(virtualRect, payload.sourceId, totalW, totalH, payload.displayId);
+      return;
+    }
+    void window.snappod.finishOverlayRecordRegion(r, payload.sourceId, window.innerWidth, window.innerHeight, payload.displayId);
     return;
   }
 
@@ -171,12 +268,15 @@ cv.addEventListener('mouseup', (e) => {
   out.width = Math.max(1, phys.w);
   out.height = Math.max(1, phys.h);
   out.getContext('2d')!.drawImage(srcCanvas, phys.x, phys.y, phys.w, phys.h, 0, 0, out.width, out.height);
-  void window.snappod.finishOverlayRegion(phys, out.toDataURL('image/png'));
+  void window.snappod.finishOverlayRegion(phys, out.toDataURL('image/png'), payload.displayId);
 });
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     void window.snappod.cancelOverlay();
+  } else if ((e.key === 'Enter' || e.key === ' ') && payload?.mode === 'capture-fullscreen' && pointerInside) {
+    e.preventDefault();
+    void window.snappod.finishOverlayFullscreen(payload.dataUrl, payload.displayId, payload.displayName);
   }
 });
 window.addEventListener('contextmenu', (e) => {

@@ -12,6 +12,12 @@ import {
   normalizeRect,
   rgbToHex,
 } from '../src/shared/annotations';
+import {
+  computeCaptureThumbnailSize,
+  computeVirtualBounds,
+  computeVirtualCropRect,
+  matchScreenSourceForDisplay,
+} from '../src/shared/displays';
 import { defaultSettings, loadSettings, saveSettings } from '../src/main/settings';
 import type { Annotation } from '../src/shared/types';
 
@@ -61,4 +67,51 @@ test('settings: lưu và đọc cấu hình SnapPod', () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('displays: khớp màn hình đa màn hình kể cả khi display_id rỗng hoặc X11 virtual desktop', () => {
+  const d1 = { id: 101, label: 'Built-in Display', bounds: { x: 0, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 };
+  const d2 = { id: 202, label: 'DELL U2723QE', bounds: { x: 1920, y: 0, width: 2560, height: 1440 }, scaleFactor: 1 };
+  const dLeft = { id: 303, label: 'Left Monitor', bounds: { x: -1920, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 };
+
+  // 1. Khớp theo display_id
+  const byId = matchScreenSourceForDisplay(d2, [d1, d2], [
+    { id: 'screen:0:0', name: 'Screen 1', display_id: '101' },
+    { id: 'screen:1:0', name: 'Screen 2', display_id: '202' },
+  ], d1.id);
+  assert.equal(byId?.source.id, 'screen:1:0');
+  assert.equal(byId?.isCombinedVirtualDesktop, false);
+
+  // 2. Khi display_id rỗng hoặc X11 hash khác display.id -> khớp theo thứ tự gốc của OS (không đảo khi primary ở index 1)
+  const emptyId = matchScreenSourceForDisplay(d2, [d1, d2], [
+    { id: 'screen:0:0', name: 'Screen 1', display_id: '' },
+    { id: 'screen:1:0', name: 'Screen 2', display_id: '' },
+  ], d1.id);
+  assert.equal(emptyId?.source.id, 'screen:1:0');
+  assert.equal(emptyId?.isCombinedVirtualDesktop, false);
+
+  // Trường hợp thực tế Linux X11: display_id khác display.id và màn primary ở vị trí thứ 2
+  const x11PrimarySecond = matchScreenSourceForDisplay(d1, [d1, d2], [
+    { id: 'screen:386:0', name: 'Screen 1', display_id: '1325199681' },
+    { id: 'screen:387:0', name: 'Screen 2', display_id: '2638378562' },
+  ], d2.id);
+  assert.equal(x11PrimarySecond?.source.id, 'screen:386:0');
+  assert.equal(x11PrimarySecond?.isCombinedVirtualDesktop, false);
+
+  // 3. Khi Linux X11 gộp tất cả màn hình thành 1 source duy nhất
+  const combined = matchScreenSourceForDisplay(d2, [d1, d2], [
+    { id: 'screen:0:0', name: 'Entire screen', display_id: '' },
+  ], d1.id);
+  assert.equal(combined?.isCombinedVirtualDesktop, true);
+
+  const vb = computeVirtualBounds([dLeft, d1]);
+  assert.deepEqual(vb, { x: -1920, y: 0, w: 3840, h: 1080 });
+
+  // Cắt đúng nửa trái (màn hình có tọa độ x âm) và nửa phải (màn hình chính)
+  assert.deepEqual(computeVirtualCropRect(dLeft, [dLeft, d1], 3840, 1080), { x: 0, y: 0, w: 1920, h: 1080 });
+  assert.deepEqual(computeVirtualCropRect(d1, [dLeft, d1], 3840, 1080), { x: 1920, y: 0, w: 1920, h: 1080 });
+
+  // Kích thước thumbnail cho combined virtual desktop
+  assert.deepEqual(computeCaptureThumbnailSize([dLeft, d1], 1), { width: 3840, height: 1080 });
+  assert.deepEqual(computeCaptureThumbnailSize([d1, d2], 2), { width: 2560, height: 1440 });
 });

@@ -201,6 +201,8 @@ function openTextBox(pt: { x: number; y: number }) {
   textIn.style.left = `${Math.round(pt.x * zoom)}px`;
   textIn.style.top = `${Math.max(0, Math.round(pt.y * zoom - 26))}px`;
   textIn.style.color = color;
+  const isLightText = color.toLowerCase() === '#ffffff' || color.toLowerCase() === '#fff';
+  textIn.style.background = isLightText ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.96)';
   textIn.style.fontSize = `${Math.max(14, Math.round((strokeWidth * 5 + 8) * zoom))}px`;
   textIn.value = '';
   textIn.focus();

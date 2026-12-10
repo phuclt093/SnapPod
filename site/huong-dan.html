@@ -3,56 +3,103 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hướng dẫn SnapPod</title>
+  <title>Hướng dẫn sử dụng SnapPod</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="stylesheet" href="site-pages.css" />
 </head>
 <body>
-  <nav class="suite">
+  <nav class="suite" aria-label="Bộ công cụ Pod">
     <a href="https://offitpod.pages.dev">OffitPod</a>
     <a class="on" href="https://snappod.pages.dev">SnapPod</a>
     <a href="https://keypod.pages.dev">KeyPod</a>
   </nav>
+
   <header class="top">
-    <a class="brand" href="index.html">SnapPod</a>
+    <a class="brand" href="index.html">
+      <img src="icon.svg" alt="" width="28" height="28" />
+      <span>SnapPod</span>
+    </a>
     <nav class="nav">
-      <a href="huong-dan.html">Hướng dẫn</a>
+      <a href="index.html">Trang chủ</a>
+      <a href="huong-dan.html" class="active">Hướng dẫn</a>
       <a href="download.html" class="btn-nav">Tải về</a>
     </nav>
   </header>
-  <main class="wrap page-head">
-    <p class="kicker">Trung tâm hướng dẫn</p>
-    <h1>SnapPod — chụp, ghi chú, quay</h1>
-    <p class="sub">Từng việc cụ thể. Cùng họ với OffitPod (văn phòng) và KeyPod (gõ tiếng Việt).</p>
 
-    <h2>1. Cài đặt</h2>
-    <p>Windows: chạy file .exe (~80 MB). Linux: cài file .deb. Mở SnapPod, thanh công cụ nhỏ nổi trên màn hình; có thể thu xuống khay hệ thống.</p>
+  <main class="wrap narrow page-head">
+    <p class="kicker"><span class="kicker-dot"></span>Trung tâm hướng dẫn</p>
+    <h1>Cách dùng SnapPod</h1>
+    <p class="sub">Hướng dẫn nhanh từng thao tác chụp ảnh, ghi chú, quay video và hút màu. Cùng họ với <a href="https://offitpod.pages.dev">OffitPod</a> (văn phòng) và <a href="https://keypod.pages.dev">KeyPod</a> (gõ tiếng Việt).</p>
 
-    <h2>2. Chụp màn hình</h2>
-    <p><strong>Vùng:</strong> chọn công cụ vùng (hoặc Ctrl+Shift+S), kéo khung quanh chỗ cần chụp.</p>
-    <p><strong>Cả màn hình:</strong> Ctrl+Shift+F.</p>
-    <p><strong>Một cửa sổ:</strong> chọn cửa sổ trong danh sách.</p>
-    <p><strong>Hẹn giờ:</strong> 3–15 giây rồi chụp (kịp mở menu trước khi chụp).</p>
+    <nav class="toc" aria-label="Mục lục">
+      <a href="#cai-dat">1. Cài đặt</a>
+      <a href="#chup-man-hinh">2. Chụp màn hình</a>
+      <a href="#ghi-chu">3. Ghi chú ảnh</a>
+      <a href="#quay-video">4. Quay video</a>
+      <a href="#hut-mau">5. Hút màu</a>
+      <a href="#su-co">Sự cố thường gặp</a>
+    </nav>
 
-    <h2>3. Ghi chú trên ảnh</h2>
-    <p>Ảnh vừa chụp mở sẵn. Mũi tên chỉ chỗ, khung/khoanh, số ①②③ cho các bước, chữ giải thích, bút tô. Che mật khẩu hoặc số tài khoản bằng làm mờ.</p>
-    <p>Xong: Ctrl+C để dán vào chat; Ctrl+S để lưu PNG/JPG.</p>
+    <section class="guide-card" id="cai-dat">
+      <h2>1. Cài đặt &amp; thanh công cụ nổi</h2>
+      <p>Windows: chạy file <code>.exe</code> (~80 MB). Linux: cài gói <code>.deb</code>. Sau khi mở SnapPod, thanh công cụ gọn nhẹ sẽ nổi trên màn hình — bạn có thể nắm phần tay cầm 6 chấm để kéo sang vị trí thuận tay, hoặc thu gọn xuống khay hệ thống khi không dùng.</p>
+    </section>
 
-    <h2>4. Quay video màn hình</h2>
-    <p>Ctrl+Shift+R. Chọn cả màn, một cửa sổ hoặc kéo một vùng. Bật micro nếu nói kèm. Tạm dừng khi cần. File lưu trên máy, không tự gửi lên mạng.</p>
+    <section class="guide-card" id="chup-man-hinh">
+      <h2>2. Chụp màn hình</h2>
+      <ul class="guide-list">
+        <li><strong>Chụp vùng:</strong> bấm nút <em>Vùng</em> trên thanh công cụ hoặc nhấn <kbd>Ctrl+Shift+S</kbd>, sau đó kéo khung quanh khu vực cần chụp (hỗ trợ đồng thời nhiều màn hình).</li>
+        <li><strong>Chụp toàn màn hình:</strong> nhấn <kbd>Ctrl+Shift+F</kbd> để chụp ngay màn hình đang có con trỏ chuột; hoặc bấm nút <em>Toàn màn</em> để rê chuột chọn trực tiếp màn hình muốn chụp.</li>
+        <li><strong>Chụp một cửa sổ:</strong> mở danh sách <em>Màn / Cửa sổ</em> và bấm chọn cửa sổ cần chụp.</li>
+        <li><strong>Hẹn giờ chụp:</strong> đặt trễ 3–15 giây rồi chụp để kịp mở menu thả xuống hay tooltip trước khi màn hình được lưu lại.</li>
+      </ul>
+    </section>
 
-    <h2>5. Hút màu</h2>
-    <p>Ctrl+Shift+K. Kính lúp phóng điểm ảnh, bấm để chép mã màu (dạng #HEX) vào clipboard.</p>
+    <section class="guide-card" id="ghi-chu">
+      <h2>3. Ghi chú trên ảnh</h2>
+      <p>Ảnh vừa chụp sẽ mở ngay trong trình biên tập. Bạn có thể vẽ mũi tên chỉ điểm, khung chữ nhật, khoanh tròn, đánh số bước ①②③, thêm chữ giải thích, dùng bút tô nổi bật hoặc kéo công cụ làm mờ để che mật khẩu, số tài khoản.</p>
+      <p>Khi xong: nhấn <kbd>Ctrl+C</kbd> để chép ảnh và dán thẳng vào khung chat, hoặc nhấn <kbd>Ctrl+S</kbd> để lưu tệp PNG/JPG trên máy.</p>
+    </section>
 
-    <h2>Sự cố</h2>
-    <div class="faq"><strong>Không thấy thanh công cụ.</strong> Mở lại SnapPod từ menu hoặc khay hệ thống.</div>
-    <div class="faq"><strong>Cần soạn hợp đồng / gõ dấu tiếng Việt.</strong> Dùng <a href="https://offitpod.pages.dev">OffitPod</a> hoặc <a href="https://keypod.pages.dev">KeyPod</a>.</div>
+    <section class="guide-card" id="quay-video">
+      <h2>4. Quay video màn hình</h2>
+      <p>Nhấn <kbd>Ctrl+Shift+R</kbd> hoặc bấm nút <em>Quay</em>. Chọn quay cả màn hình, một cửa sổ hoặc kéo chọn một vùng cụ thể. Có thể bật micro nếu cần nói kèm và tạm dừng bất cứ lúc nào. Video được lưu trực tiếp trên máy của bạn, không tự gửi lên mạng.</p>
+    </section>
+
+    <section class="guide-card" id="hut-mau">
+      <h2>5. Hút màu</h2>
+      <p>Nhấn <kbd>Ctrl+Shift+K</kbd> để mở kính lúp phóng to từng điểm ảnh theo con trỏ chuột. Bấm chuột trái để chép ngay mã màu (dạng <code>#HEX</code>) vào bộ nhớ tạm.</p>
+    </section>
+
+    <section class="guide-card" id="su-co">
+      <h2>Sự cố thường gặp</h2>
+      <div class="faq">
+        <strong>Không thấy thanh công cụ nổi.</strong><br />
+        Mở lại SnapPod từ menu ứng dụng hoặc bấm biểu tượng SnapPod ở khay hệ thống (System Tray).
+      </div>
+      <div class="faq">
+        <strong>Cần soạn hợp đồng hoặc gõ dấu tiếng Việt?</strong><br />
+        Bạn có thể dùng thêm <a href="https://offitpod.pages.dev">OffitPod</a> cho văn phòng offline hoặc <a href="https://keypod.pages.dev">KeyPod</a> để gõ tiếng Việt.
+      </div>
+    </section>
   </main>
+
   <footer class="site">
     <div class="foot-inner">
-      <div>SnapPod</div>
-      <div><a href="index.html">Trang chủ</a><a href="download.html">Tải về</a></div>
-      <div><a href="https://offitpod.pages.dev/docs.html">Hướng dẫn OffitPod</a></div>
+      <div>
+        <div class="foot-title">SnapPod</div>
+        <p>Công cụ chụp màn hình, ghi chú ảnh &amp; quay video chạy trực tiếp trên máy bạn.</p>
+      </div>
+      <div>
+        <div class="foot-title">Liên kết</div>
+        <a href="index.html">Trang chủ</a>
+        <a href="download.html">Tải bản cài đặt</a>
+      </div>
+      <div>
+        <div class="foot-title">Bộ công cụ Pod</div>
+        <a href="https://offitpod.pages.dev/docs.html">Hướng dẫn OffitPod</a>
+        <a href="https://keypod.pages.dev">KeyPod — Gõ tiếng Việt</a>
+      </div>
     </div>
   </footer>
 </body>

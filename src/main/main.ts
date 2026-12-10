@@ -18,12 +18,29 @@ import {
 } from 'electron';
 import { isAutoStartEnabled, setAutoStartEnabled } from './autostart';
 import { loadSettings, saveSettings } from './settings';
-import type { CaptureSourceItem, EditorPayload, OverlayMode, OverlayPayload, RecordPayload, Rect, SnapSettings } from '../shared/types';
+import {
+  computeCaptureThumbnailSize,
+  computeVirtualBounds,
+  computeVirtualCropRect,
+  matchScreenSourceForDisplay,
+} from '../shared/displays';
+import type {
+  CaptureSourceItem,
+  DisplaySummary,
+  EditorPayload,
+  OverlayMode,
+  OverlayPayload,
+  RecordPayload,
+  Rect,
+  SnapSettings,
+} from '../shared/types';
 
 let settings: SnapSettings = loadSettings();
 let tray: Tray | null = null;
 let toolbarWin: BrowserWindow | null = null;
-let overlayWin: BrowserWindow | null = null;
+let toolbarDragState: { offsetX: number; offsetY: number; width: number; height: number } | null = null;
+let overlayWins: BrowserWindow[] = [];
+let overlayRestoreToolbar = false;
 let recorderWin: BrowserWindow | null = null;
 let isQuitting = false;
 
@@ -57,23 +74,57 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+/** Trả về danh sách tất cả màn hình theo thứ tự ổn định (màn chính trước, sau đó trái -> phải) */
+function getOrderedDisplays(): Electron.Display[] {
+  const primaryId = screen.getPrimaryDisplay().id;
+  return [...screen.getAllDisplays()].sort((a, b) => {
+    if (a.id === primaryId) return -1;
+    if (b.id === primaryId) return 1;
+    return a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y;
+  });
+}
+
+function getCursorDisplay(): Electron.Display {
+  return screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+}
+
+function getDisplayLabel(disp: Electron.Display, index: number, primaryId: number): string {
+  const raw = (disp.label || '').trim();
+  const suffix = disp.id === primaryId ? ' (Chính)' : '';
+  if (raw && raw.length <= 28) return `Màn ${index + 1}: ${raw}${suffix}`;
+  return `Màn hình ${index + 1}${suffix}`;
+}
+
+function positionWindowOnDisplay(win: BrowserWindow, disp: Electron.Display, mode: 'top-center' | 'center' | 'bottom-right'): void {
+  const [w, h] = win.getSize();
+  const wa = disp.workArea;
+  let x = wa.x + Math.round((wa.width - w) / 2);
+  let y = wa.y + 18;
+  if (mode === 'center') {
+    y = wa.y + Math.round((wa.height - h) / 2);
+  } else if (mode === 'bottom-right') {
+    x = wa.x + wa.width - w - 20;
+    y = wa.y + wa.height - h - 20;
+  }
+  win.setPosition(Math.max(wa.x, x), Math.max(wa.y, y));
+}
+
 function createToolbarWindow(): BrowserWindow {
   if (toolbarWin && !toolbarWin.isDestroyed()) return toolbarWin;
-  const cursor = screen.getCursorScreenPoint();
-  const disp = screen.getDisplayNearestPoint(cursor);
-  const w = 520;
-  const h = 58;
+  const disp = getCursorDisplay();
+  const w = 656;
+  const h = 76;
   toolbarWin = new BrowserWindow({
     width: w,
     height: h,
     x: Math.round(disp.workArea.x + (disp.workArea.width - w) / 2),
-    y: disp.workArea.y + 18,
+    y: disp.workArea.y + 16,
     frame: false,
     transparent: false,
     resizable: false,
     alwaysOnTop: true,
     skipTaskbar: false,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#ffffff',
     icon: assetFile('icon.png'),
     webPreferences: {
       preload: preloadPath(),
@@ -92,17 +143,28 @@ function createToolbarWindow(): BrowserWindow {
   return toolbarWin;
 }
 
-function openEditorWindow(payload: EditorPayload): void {
-  const disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const w = Math.min(disp.workArea.width - 80, Math.max(840, payload.width + 120));
-  const h = Math.min(disp.workArea.height - 80, Math.max(580, payload.height + 160));
+function showToolbarOnCursorDisplay(): void {
+  const w = createToolbarWindow();
+  positionWindowOnDisplay(w, getCursorDisplay(), 'top-center');
+  w.show();
+  w.focus();
+}
+
+function openEditorWindow(payload: EditorPayload, targetDisplay?: Electron.Display): void {
+  const disp = targetDisplay || getCursorDisplay();
+  const w = Math.min(disp.workArea.width - 72, Math.max(920, payload.width + 120));
+  const h = Math.min(disp.workArea.height - 72, Math.max(620, payload.height + 180));
+  const x = Math.round(disp.workArea.x + (disp.workArea.width - w) / 2);
+  const y = Math.round(disp.workArea.y + (disp.workArea.height - h) / 2);
   const win = new BrowserWindow({
     width: w,
     height: h,
-    minWidth: 720,
-    minHeight: 460,
+    x,
+    y,
+    minWidth: 760,
+    minHeight: 480,
     title: payload.title || 'SnapPod — Chỉnh sửa & Ghi chú ảnh',
-    backgroundColor: '#0b1220',
+    backgroundColor: '#f8fafc',
     icon: assetFile('icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -118,24 +180,27 @@ function openEditorWindow(payload: EditorPayload): void {
   });
 }
 
-function openRecorderWindow(payload: RecordPayload | null = null): void {
+function openRecorderWindow(payload: RecordPayload | null = null, targetDisplay?: Electron.Display): void {
+  const disp = targetDisplay || getCursorDisplay();
   if (recorderWin && !recorderWin.isDestroyed()) {
+    positionWindowOnDisplay(recorderWin, disp, 'bottom-right');
     recorderWin.show();
     recorderWin.focus();
     if (payload) recorderWin.webContents.send('recorder:init', payload);
     return;
   }
-  const disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const w = 510;
+  const h = 410;
   recorderWin = new BrowserWindow({
-    width: 480,
-    height: 360,
-    x: disp.workArea.x + disp.workArea.width - 500,
-    y: disp.workArea.y + disp.workArea.height - 380,
-    minWidth: 380,
-    minHeight: 240,
+    width: w,
+    height: h,
+    x: disp.workArea.x + disp.workArea.width - w - 20,
+    y: disp.workArea.y + disp.workArea.height - h - 20,
+    minWidth: 420,
+    minHeight: 300,
     alwaysOnTop: true,
     title: 'SnapPod — Quay video màn hình',
-    backgroundColor: '#0f172a',
+    backgroundColor: '#f8fafc',
     icon: assetFile('icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -153,103 +218,212 @@ function openRecorderWindow(payload: RecordPayload | null = null): void {
   });
 }
 
-async function captureActiveDisplay(): Promise<{
+interface CapturedDisplayFrame {
   dataUrl: string;
   display: Electron.Display;
+  displayIndex: number;
+  displayName: string;
   sourceId: string;
   width: number;
   height: number;
-}> {
-  const disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const pw = Math.round(disp.size.width * disp.scaleFactor);
-  const ph = Math.round(disp.size.height * disp.scaleFactor);
+  virtualOffset?: { xRatio: number; yRatio: number; wRatio: number; hRatio: number };
+}
+
+/**
+ * Chụp ảnh sắc nét cho các màn hình được yêu cầu (mặc định là toàn bộ màn hình đang kết nối).
+ * Xử lý chính xác đa màn hình trên Windows, macOS và Linux (kể cả khi display_id rỗng hoặc X11 gộp virtual desktop).
+ */
+async function captureDisplaysSnapshot(targets?: Electron.Display[]): Promise<CapturedDisplayFrame[]> {
+  const rawDisplays = screen.getAllDisplays();
+  const orderedDisplays = getOrderedDisplays();
+  const primaryId = screen.getPrimaryDisplay().id;
+  const listToCapture = targets && targets.length ? targets : orderedDisplays;
+
+  // Probe nhanh số lượng screen sources để chọn kích thước thumbnail vật lý tối ưu
+  const probe = await desktopCapturer.getSources({
+    types: ['screen'],
+    thumbnailSize: { width: 1, height: 1 },
+  });
+  if (!probe.length) {
+    throw new Error('Không lấy được ảnh màn hình. Hãy kiểm tra quyền Ghi màn hình của hệ điều hành.');
+  }
+
+  const thumbSize = computeCaptureThumbnailSize(rawDisplays, probe.length);
   const sources = await desktopCapturer.getSources({
     types: ['screen'],
-    thumbnailSize: { width: pw, height: ph },
+    thumbnailSize: thumbSize,
   });
-  const match =
-    sources.find((s) => s.display_id === String(disp.id)) ||
-    sources[0];
-  if (!match) throw new Error('Không lấy được ảnh màn hình. Hãy kiểm tra quyền Ghi màn hình của hệ điều hành.');
-  const size = match.thumbnail.getSize();
-  return {
-    dataUrl: match.thumbnail.toDataURL(),
-    display: disp,
-    sourceId: match.id,
-    width: size.width,
-    height: size.height,
-  };
+  if (!sources.length) {
+    throw new Error('Không lấy được ảnh màn hình. Hãy kiểm tra quyền Ghi màn hình của hệ điều hành.');
+  }
+
+  const vb = computeVirtualBounds(rawDisplays);
+  const results: CapturedDisplayFrame[] = [];
+
+  for (const disp of listToCapture) {
+    const idx = Math.max(0, orderedDisplays.findIndex((d) => d.id === disp.id));
+    const matched = matchScreenSourceForDisplay(disp, rawDisplays, sources, primaryId);
+    if (!matched) continue;
+
+    let img = matched.source.thumbnail;
+    let virtualOffset: CapturedDisplayFrame['virtualOffset'];
+
+    if (matched.isCombinedVirtualDesktop) {
+      const fullSize = img.getSize();
+      const cropRect = computeVirtualCropRect(disp, rawDisplays, fullSize.width, fullSize.height);
+      img = img.crop({
+        x: cropRect.x,
+        y: cropRect.y,
+        width: Math.max(1, cropRect.w),
+        height: Math.max(1, cropRect.h),
+      });
+      virtualOffset = {
+        xRatio: (disp.bounds.x - vb.x) / vb.w,
+        yRatio: (disp.bounds.y - vb.y) / vb.h,
+        wRatio: disp.bounds.width / vb.w,
+        hRatio: disp.bounds.height / vb.h,
+      };
+    }
+
+    const sz = img.getSize();
+    results.push({
+      dataUrl: img.toDataURL(),
+      display: disp,
+      displayIndex: idx,
+      displayName: getDisplayLabel(disp, idx, primaryId),
+      sourceId: matched.source.id,
+      width: sz.width,
+      height: sz.height,
+      virtualOffset,
+    });
+  }
+
+  if (!results.length) {
+    throw new Error('Không ghép được nguồn ảnh với màn hình hiện tại.');
+  }
+  return results;
+}
+
+function closeAllOverlays(restoreToolbar = true): void {
+  const wins = overlayWins;
+  overlayWins = [];
+  const shouldRestore = restoreToolbar && overlayRestoreToolbar;
+  overlayRestoreToolbar = false;
+  for (const w of wins) {
+    if (!w.isDestroyed()) {
+      w.removeAllListeners('closed');
+      w.close();
+    }
+  }
+  if (shouldRestore && toolbarWin && !toolbarWin.isDestroyed()) {
+    toolbarWin.showInactive();
+  }
 }
 
 async function startOverlay(mode: OverlayMode, delaySec = 0): Promise<void> {
-  if (overlayWin && !overlayWin.isDestroyed()) {
-    overlayWin.close();
-    overlayWin = null;
-  }
+  closeAllOverlays(false);
+
   const wasVisible = !!toolbarWin?.isVisible();
+  overlayRestoreToolbar = wasVisible;
   if (wasVisible) toolbarWin?.hide();
+
   if (delaySec > 0) {
-    notify('SnapPod', `Sẽ chụp sau ${delaySec} giây…`);
+    notify('SnapPod', `Sẽ chụp sau ${delaySec} giây — di chuột sang màn hình bạn muốn chụp…`);
     await sleep(delaySec * 1000);
   } else {
     await sleep(160);
   }
 
-  let cap;
+  const cursorDisp = getCursorDisplay();
+  let frames: CapturedDisplayFrame[];
   try {
-    cap = await captureActiveDisplay();
+    frames = await captureDisplaysSnapshot();
   } catch (e) {
-    if (wasVisible) toolbarWin?.show();
+    overlayRestoreToolbar = false;
+    if (wasVisible && toolbarWin && !toolbarWin.isDestroyed()) toolbarWin.show();
     notify('SnapPod lỗi', e instanceof Error ? e.message : String(e));
     return;
   }
 
-  const { display } = cap;
-  overlayWin = new BrowserWindow({
-    x: display.bounds.x,
-    y: display.bounds.y,
-    width: display.bounds.width,
-    height: display.bounds.height,
-    frame: false,
-    transparent: false,
-    resizable: false,
-    movable: false,
-    alwaysOnTop: true,
-    fullscreen: process.platform !== 'darwin',
-    simpleFullscreen: process.platform === 'darwin',
-    skipTaskbar: true,
-    enableLargerThanScreen: true,
-    backgroundColor: '#000000',
-    webPreferences: {
-      preload: preloadPath(),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-  overlayWin.setAlwaysOnTop(true, 'screen-saver');
-  void overlayWin.loadFile(rendererFile('overlay.html'));
-  const payload: OverlayPayload = {
-    mode,
-    dataUrl: cap.dataUrl,
-    displayId: display.id,
-    displayWidth: display.bounds.width,
-    displayHeight: display.bounds.height,
-    scaleFactor: display.scaleFactor,
-    sourceId: cap.sourceId,
-  };
-  overlayWin.webContents.once('did-finish-load', () => {
-    overlayWin?.webContents.send('overlay:init', payload);
-    overlayWin?.focus();
-  });
-  overlayWin.on('closed', () => {
-    overlayWin = null;
-    if (wasVisible && toolbarWin && !toolbarWin.isDestroyed()) {
-      toolbarWin.showInactive();
-    }
-  });
+  const total = frames.length;
+  for (const frame of frames) {
+    const { display } = frame;
+    const isCursorMonitor = display.id === cursorDisp.id;
+
+    // Không dùng `fullscreen: true` trong constructor để tránh Windows/Linux WM kéo cửa sổ về màn hình chính
+    const win = new BrowserWindow({
+      x: display.bounds.x,
+      y: display.bounds.y,
+      width: display.bounds.width,
+      height: display.bounds.height,
+      frame: false,
+      transparent: false,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      hasShadow: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      enableLargerThanScreen: true,
+      show: false,
+      backgroundColor: '#000000',
+      webPreferences: {
+        preload: preloadPath(),
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    overlayWins.push(win);
+
+    const payload: OverlayPayload = {
+      mode,
+      dataUrl: frame.dataUrl,
+      displayId: display.id,
+      displayName: frame.displayName,
+      displayIndex: frame.displayIndex,
+      displayCount: total,
+      displayWidth: display.bounds.width,
+      displayHeight: display.bounds.height,
+      scaleFactor: display.scaleFactor,
+      sourceId: frame.sourceId,
+      initialCursorHere: isCursorMonitor,
+      virtualOffset: frame.virtualOffset,
+    };
+
+    void win.loadFile(rendererFile('overlay.html'));
+    win.webContents.once('did-finish-load', () => {
+      if (win.isDestroyed()) return;
+      // Gọi setBounds lần nữa sau khi tạo để sửa lỗi lệch DPI trên Windows đa màn hình
+      win.setBounds(display.bounds);
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.webContents.send('overlay:init', payload);
+      if (isCursorMonitor) {
+        win.show();
+        win.focus();
+      } else {
+        win.showInactive();
+      }
+    });
+
+    win.on('closed', () => {
+      if (overlayWins.includes(win)) {
+        closeAllOverlays(true);
+      }
+    });
+  }
 }
 
-async function captureFullscreen(delaySec = 0): Promise<void> {
+async function captureFullscreen(delaySec = 0, explicitDisplayId?: number, interactiveOnMulti = false): Promise<void> {
+  // Khi bấm từ nút Toolbar / Tray trên hệ thống nhiều màn hình, mở overlay để rê chuột chọn đúng màn cần chụp
+  if (interactiveOnMulti && typeof explicitDisplayId !== 'number' && screen.getAllDisplays().length > 1) {
+    await startOverlay('capture-fullscreen', delaySec);
+    return;
+  }
+
   const wasVisible = !!toolbarWin?.isVisible();
   if (wasVisible) toolbarWin?.hide();
   if (delaySec > 0) {
@@ -259,8 +433,12 @@ async function captureFullscreen(delaySec = 0): Promise<void> {
     await sleep(160);
   }
   try {
-    const cap = await captureActiveDisplay();
-    handleCapturedImage(cap.dataUrl, cap.width, cap.height, 'Toàn màn hình');
+    const all = getOrderedDisplays();
+    const targetDisp =
+      (typeof explicitDisplayId === 'number' ? all.find((d) => d.id === explicitDisplayId) : undefined) ||
+      getCursorDisplay();
+    const [cap] = await captureDisplaysSnapshot([targetDisp]);
+    handleCapturedImage(cap.dataUrl, cap.width, cap.height, `Toàn màn hình (${cap.displayName})`, cap.display);
   } catch (e) {
     notify('SnapPod lỗi', e instanceof Error ? e.message : String(e));
   } finally {
@@ -268,13 +446,19 @@ async function captureFullscreen(delaySec = 0): Promise<void> {
   }
 }
 
-function handleCapturedImage(dataUrl: string, width: number, height: number, title: string): void {
+function handleCapturedImage(
+  dataUrl: string,
+  width: number,
+  height: number,
+  title: string,
+  targetDisplay?: Electron.Display,
+): void {
   if (settings.autoCopyAfterCapture) {
     const img = nativeImage.createFromDataURL(dataUrl);
     clipboard.writeImage(img);
   }
   if (settings.openEditorAfterCapture) {
-    openEditorWindow({ dataUrl, width, height, title: `SnapPod — ${title}` });
+    openEditorWindow({ dataUrl, width, height, title: `SnapPod — ${title}` }, targetDisplay);
   } else {
     fs.mkdirSync(settings.saveDir, { recursive: true });
     const ext = settings.imageFormat === 'jpeg' ? 'jpg' : 'png';
@@ -303,10 +487,10 @@ function buildTray(): void {
   tray.setToolTip('SnapPod — Chụp & Quay màn hình (MIT)');
   const refreshMenu = () => {
     const menu = Menu.buildFromTemplate([
-      { label: 'Hiện thanh công cụ SnapPod', click: () => { const w = createToolbarWindow(); w.show(); w.focus(); } },
+      { label: 'Hiện thanh công cụ SnapPod', click: () => showToolbarOnCursorDisplay() },
       { type: 'separator' },
       { label: `Chụp vùng chọn (${settings.shortcutRegion})`, click: () => void startOverlay('capture-region', 0) },
-      { label: `Chụp toàn màn hình (${settings.shortcutFull})`, click: () => void captureFullscreen(0) },
+      { label: `Chụp toàn màn hình (${settings.shortcutFull})`, click: () => void captureFullscreen(0, undefined, true) },
       { label: `Chụp hẹn giờ (${settings.countdownSeconds}s)`, click: () => void startOverlay('capture-region', settings.countdownSeconds) },
       { label: `Hút màu màn hình (${settings.shortcutColor})`, click: () => void startOverlay('color-picker', 0) },
       { type: 'separator' },
@@ -332,7 +516,7 @@ function buildTray(): void {
   refreshMenu();
   tray.on('click', () => {
     const w = createToolbarWindow();
-    if (w.isVisible()) w.hide(); else { w.show(); w.focus(); }
+    if (w.isVisible()) w.hide(); else showToolbarOnCursorDisplay();
   });
 }
 
@@ -381,7 +565,24 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('capture:region', (_ev, delaySec = 0) => startOverlay('capture-region', Number(delaySec) || 0));
-  ipcMain.handle('capture:fullscreen', (_ev, delaySec = 0) => captureFullscreen(Number(delaySec) || 0));
+  ipcMain.handle('capture:fullscreen', (_ev, arg?: number | { delaySec?: number; displayId?: number; interactive?: boolean }) => {
+    if (typeof arg === 'number') return captureFullscreen(arg);
+    return captureFullscreen(Number(arg?.delaySec) || 0, arg?.displayId, Boolean(arg?.interactive));
+  });
+  ipcMain.handle('capture:displays', (): DisplaySummary[] => {
+    const ordered = getOrderedDisplays();
+    const primaryId = screen.getPrimaryDisplay().id;
+    const cursorId = getCursorDisplay().id;
+    return ordered.map((d, idx) => ({
+      id: d.id,
+      index: idx,
+      name: getDisplayLabel(d, idx, primaryId),
+      width: Math.round(d.bounds.width * d.scaleFactor),
+      height: Math.round(d.bounds.height * d.scaleFactor),
+      isPrimary: d.id === primaryId,
+      isCursorHere: d.id === cursorId,
+    }));
+  });
   ipcMain.handle('capture:color', () => startOverlay('color-picker', 0));
   ipcMain.handle('capture:sources', async (): Promise<CaptureSourceItem[]> => {
     const list = await desktopCapturer.getSources({
@@ -402,46 +603,76 @@ function registerIpc(): void {
     if (wasVisible) toolbarWin?.hide();
     await sleep(150);
     try {
-      const disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+      const allDisplays = getOrderedDisplays();
+      const thumbSize = computeCaptureThumbnailSize(allDisplays, allDisplays.length);
       const list = await desktopCapturer.getSources({
         types: ['screen', 'window'],
-        thumbnailSize: {
-          width: Math.round(disp.size.width * disp.scaleFactor),
-          height: Math.round(disp.size.height * disp.scaleFactor),
-        },
+        thumbnailSize: thumbSize,
       });
       const src = list.find((x) => x.id === sourceId);
       if (!src) throw new Error('Không tìm thấy cửa sổ/màn hình đã chọn.');
       const sz = src.thumbnail.getSize();
-      handleCapturedImage(src.thumbnail.toDataURL(), sz.width, sz.height, src.name);
+      handleCapturedImage(src.thumbnail.toDataURL(), sz.width, sz.height, src.name, getCursorDisplay());
     } finally {
       if (wasVisible && toolbarWin && !toolbarWin.isDestroyed()) toolbarWin.showInactive();
     }
   });
 
-  ipcMain.handle('overlay:regionDone', (_ev, arg: { rect: Rect; croppedDataUrl: string }) => {
-    overlayWin?.close();
+  ipcMain.handle('overlay:focusSelf', (ev) => {
+    const win = BrowserWindow.fromWebContents(ev.sender);
+    if (win && !win.isDestroyed()) win.focus();
+  });
+  ipcMain.handle('overlay:regionDone', (_ev, arg: { rect: Rect; croppedDataUrl: string; displayId?: number }) => {
+    closeAllOverlays(true);
+    const targetDisp =
+      (typeof arg.displayId === 'number' ? screen.getAllDisplays().find((d) => d.id === arg.displayId) : undefined) ||
+      getCursorDisplay();
     const img = nativeImage.createFromDataURL(arg.croppedDataUrl);
     const sz = img.getSize();
-    handleCapturedImage(arg.croppedDataUrl, sz.width || arg.rect.w, sz.height || arg.rect.h, `Vùng chọn (${sz.width}×${sz.height})`);
+    handleCapturedImage(
+      arg.croppedDataUrl,
+      sz.width || arg.rect.w,
+      sz.height || arg.rect.h,
+      `Vùng chọn (${sz.width}×${sz.height})`,
+      targetDisp,
+    );
   });
-  ipcMain.handle('overlay:recordRegionDone', (_ev, arg: { rect: Rect; sourceId: string; displayWidth: number; displayHeight: number }) => {
-    overlayWin?.close();
-    openRecorderWindow({
-      sourceId: arg.sourceId,
-      sourceName: `Vùng chọn (${Math.round(arg.rect.w)}×${Math.round(arg.rect.h)})`,
-      crop: arg.rect,
-      displayWidth: arg.displayWidth,
-      displayHeight: arg.displayHeight,
-    });
+  ipcMain.handle(
+    'overlay:recordRegionDone',
+    (_ev, arg: { rect: Rect; sourceId: string; displayWidth: number; displayHeight: number; displayId?: number }) => {
+      closeAllOverlays(true);
+      const targetDisp =
+        (typeof arg.displayId === 'number' ? screen.getAllDisplays().find((d) => d.id === arg.displayId) : undefined) ||
+        getCursorDisplay();
+      openRecorderWindow(
+        {
+          sourceId: arg.sourceId,
+          sourceName: `Vùng chọn (${Math.round(arg.rect.w)}×${Math.round(arg.rect.h)})`,
+          crop: arg.rect,
+          displayWidth: arg.displayWidth,
+          displayHeight: arg.displayHeight,
+        },
+        targetDisp,
+      );
+    },
+  );
+  ipcMain.handle('overlay:fullscreenDone', (_ev, arg: { dataUrl: string; displayId?: number; displayName?: string }) => {
+    closeAllOverlays(true);
+    const targetDisp =
+      (typeof arg.displayId === 'number' ? screen.getAllDisplays().find((d) => d.id === arg.displayId) : undefined) ||
+      getCursorDisplay();
+    const img = nativeImage.createFromDataURL(arg.dataUrl);
+    const sz = img.getSize();
+    const label = arg.displayName ? `Toàn màn hình (${arg.displayName})` : 'Toàn màn hình';
+    handleCapturedImage(arg.dataUrl, sz.width, sz.height, label, targetDisp);
   });
   ipcMain.handle('overlay:colorDone', (_ev, arg: { hex: string; rgb: string }) => {
-    overlayWin?.close();
+    closeAllOverlays(true);
     clipboard.writeText(arg.hex);
     notify('SnapPod — Đã hút màu', `Đã chép mã màu ${arg.hex} (${arg.rgb}) vào Clipboard!`);
   });
   ipcMain.handle('overlay:cancel', () => {
-    overlayWin?.close();
+    closeAllOverlays(true);
   });
 
   ipcMain.handle('editor:copy', (_ev, dataUrl: string) => {
@@ -491,6 +722,32 @@ function registerIpc(): void {
       toolbarWin.setResizable(false);
     }
   });
+  ipcMain.on('window:dragStart', () => {
+    if (!toolbarWin || toolbarWin.isDestroyed()) return;
+    const bounds = toolbarWin.getBounds();
+    const pt = screen.getCursorScreenPoint();
+    toolbarDragState = {
+      offsetX: bounds.x - pt.x,
+      offsetY: bounds.y - pt.y,
+      width: bounds.width,
+      height: bounds.height,
+    };
+  });
+  ipcMain.on('window:dragMove', () => {
+    if (!toolbarDragState || !toolbarWin || toolbarWin.isDestroyed()) return;
+    const pt = screen.getCursorScreenPoint();
+    const nextX = Math.round(pt.x + toolbarDragState.offsetX);
+    const nextY = Math.round(pt.y + toolbarDragState.offsetY);
+    toolbarWin.setBounds({
+      x: nextX,
+      y: nextY,
+      width: toolbarDragState.width,
+      height: toolbarDragState.height,
+    });
+  });
+  ipcMain.on('window:dragEnd', () => {
+    toolbarDragState = null;
+  });
   ipcMain.handle('window:hideToolbar', () => { toolbarWin?.hide(); });
   ipcMain.handle('app:quit', () => { isQuitting = true; app.quit(); });
 }
@@ -500,9 +757,7 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    const w = createToolbarWindow();
-    w.show();
-    w.focus();
+    showToolbarOnCursorDisplay();
   });
 
   app.whenReady().then(() => {
