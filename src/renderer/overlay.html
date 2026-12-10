@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>SnapPod Overlay</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; background: #000; cursor: crosshair; user-select: none; font-family: system-ui, -apple-system, sans-serif; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .banner {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.65); border-radius: 999px;
+      padding: 6px 16px; font-size: 13px; pointer-events: none;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+    .dim-badge {
+      position: fixed; display: none; pointer-events: none;
+      background: rgba(15, 23, 42, 0.92); color: #38bdf8;
+      border: 1px solid #38bdf8; border-radius: 6px;
+      padding: 2px 8px; font-size: 12px; font-weight: 700;
+      font-family: ui-monospace, monospace;
+    }
+    .loupe {
+      position: fixed; display: none; pointer-events: none;
+      background: rgba(15, 23, 42, 0.95); border: 2px solid #fff;
+      border-radius: 12px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      color: #fff; font-family: ui-monospace, monospace; font-size: 12px;
+      flex-direction: column; align-items: center; gap: 6px;
+    }
+    .loupe canvas { width: 120px; height: 120px; border-radius: 8px; image-rendering: pixelated; border: 1px solid #475569; }
+    .loupe-swatch { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+    .loupe-dot { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #fff; }
+  </style>
+</head>
+<body>
+  <canvas id="ov"></canvas>
+  <div id="banner" class="banner">Kéo chuột chọn vùng · Esc để hủy</div>
+  <div id="dim" class="dim-badge"></div>
+  <div id="loupe" class="loupe">
+    <canvas id="loupe-cv" width="120" height="120"></canvas>
+    <div class="loupe-swatch"><span id="loupe-dot" class="loupe-dot"></span><span id="loupe-hex">#000000</span></div>
+    <div id="loupe-rgb" style="font-size:11px;color:#94a3b8">rgb(0, 0, 0)</div>
+  </div>
+  <script src="overlay.js"></script>
+</body>
+</html>

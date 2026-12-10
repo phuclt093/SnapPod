@@ -1,0 +1,76 @@
+name: Build & Release SnapPod Installers
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - run: npm run typecheck && npm run build && npm test
+      - run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snappod-linux
+          path: release/*.deb
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - run: npm run typecheck && npm run build && npm test
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snappod-windows
+          path: |
+            release/SnapPod-Setup-*.exe
+            release/SnapPod-Portable-*.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - run: npm run typecheck && npm run build && npm test
+      - run: npm run dist:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snappod-macos
+          path: release/*.dmg
+
+  release:
+    needs: [linux, windows, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          body: |
+            ## Bộ cài nhấp đúp SnapPod (Miễn phí — Giấy phép MIT)
+            - **Windows 10/11:** Tải `SnapPod-Setup-*.exe` (nhấp đúp cài) hoặc `SnapPod-Portable-*.exe` (chạy ngay).
+            - **macOS (Apple Silicon & Intel):** Tải `SnapPod-*-macOS.dmg` → kéo vào `Applications`.
+            - **Ubuntu / Linux Mint / Debian:** Tải `snappod_*_amd64.deb` → nhấp đúp bấm **Install**.

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>SnapPod</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    body { border: 1px solid #334155; border-radius: 10px; display: flex; flex-direction: column; }
+    .bar {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      background: linear-gradient(180deg, #162238, #0f172a);
+      flex-shrink: 0;
+    }
+    .drag-handle {
+      -webkit-app-region: drag;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 2px;
+      cursor: grab;
+      font-weight: 700;
+      font-size: 13px;
+      color: #e2e8f0;
+      border-right: 1px solid var(--border);
+      margin-right: 2px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .brand-dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #f87171, #dc2626);
+      box-shadow: 0 0 0 2px #fff;
+      flex-shrink: 0;
+    }
+    .tbtn {
+      width: 36px; height: 36px; padding: 0;
+      border-radius: 8px; flex-shrink: 0;
+      color: #e2e8f0;
+    }
+    .tbtn svg { width: 18px; height: 18px; display: block; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .tbtn.rec { color: #f87171; }
+    .tbtn.rec:hover { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #fecaca; }
+    .sep { width: 1px; height: 24px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+    .panel {
+      display: none;
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      flex: 1;
+      overflow-y: auto;
+    }
+    .panel.open { display: block; }
+    .panel h3 { margin: 0 0 8px; font-size: 13px; color: #e2e8f0; }
+    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .row > label:first-child { min-width: 118px; color: var(--fg2); font-size: 12px; }
+    .grow { flex: 1; min-width: 0; }
+    .src-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .src-card {
+      display: flex; flex-direction: column; gap: 4px; padding: 6px;
+      border: 1px solid var(--border); border-radius: 8px; background: var(--bg2);
+      cursor: pointer; text-align: left;
+    }
+    .src-card:hover { border-color: var(--accent); }
+    .src-card img { width: 100%; height: 92px; object-fit: cover; border-radius: 5px; background: #000; }
+    .src-card span { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status-line { font-size: 11.5px; color: var(--accent-hover); margin-top: 4px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div id="bar" class="bar">
+    <div class="drag-handle" title="Kéo để di chuyển thanh công cụ SnapPod">
+      <span class="brand-dot"></span><span>SnapPod</span>
+    </div>
+    <button id="btn-region" class="tbtn" title="Chụp vùng chọn (Ctrl+Shift+S)">
+      <svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+    </button>
+    <button id="btn-full" class="tbtn" title="Chụp toàn màn hình (Ctrl+Shift+F)">
+      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    </button>
+    <button id="btn-win" class="tbtn" title="Chụp một cửa sổ đang mở">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg>
+    </button>
+    <button id="btn-delay" class="tbtn" title="Hẹn giờ chụp vùng chọn (3 giây)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M12 2v3"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button id="btn-rec" class="tbtn rec" title="Quay video màn hình (Ctrl+Shift+R)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button id="btn-color" class="tbtn" title="Hút màu màn hình — lấy mã #HEX (Ctrl+Shift+K)">
+      <svg viewBox="0 0 24 24"><path d="M19 5a2.83 2.83 0 0 0-4 0l-2 2-1.5-1.5-1.5 1.5L11.5 8.5 4 16v4h4l7.5-7.5L17 14l1.5-1.5L17 11l2-2a2.83 2.83 0 0 0 0-4z"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button id="btn-folder" class="tbtn" title="Mở thư mục lưu ảnh & video">
+      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    </button>
+    <button id="btn-settings" class="tbtn" title="Cài đặt SnapPod">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+    <button id="btn-hide" class="tbtn" title="Thu gọn xuống khay hệ thống">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <!-- Panel chọn cửa sổ -->
+  <div id="panel-windows" class="panel">
+    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+      <h3 style="margin:0">Chọn cửa sổ cần chụp</h3>
+      <button id="btn-win-close" style="padding:3px 8px">Đóng</button>
+    </div>
+    <div id="win-grid" class="src-grid"></div>
+  </div>
+
+  <!-- Panel cài đặt -->
+  <div id="panel-settings" class="panel">
+    <div class="row" style="justify-content: space-between;">
+      <h3 style="margin:0">Cài đặt SnapPod</h3>
+      <button id="btn-set-close" style="padding:3px 8px">Đóng</button>
+    </div>
+    <div class="row">
+      <label>Thư mục lưu:</label>
+      <input id="in-dir" type="text" class="grow" readonly />
+      <button id="btn-pick-dir">Chọn…</button>
+    </div>
+    <div class="row">
+      <label>Định dạng ảnh:</label>
+      <select id="sel-fmt">
+        <option value="png">PNG (nét nhất)</option>
+        <option value="jpeg">JPEG (nhẹ hơn)</option>
+      </select>
+      <label style="min-width:auto">Hẹn giờ (giây):</label>
+      <input id="in-delay" type="number" min="1" max="15" style="width:58px" />
+    </div>
+    <div class="row">
+      <label class="check"><input id="chk-copy" type="checkbox" /> Tự chép ảnh vào Clipboard sau khi chụp</label>
+    </div>
+    <div class="row">
+      <label class="check"><input id="chk-editor" type="checkbox" /> Mở trình chỉnh sửa & ghi chú ngay sau khi chụp</label>
+    </div>
+    <div class="row">
+      <label class="check"><input id="chk-mic" type="checkbox" /> Mặc định bật ghi âm Microphone khi quay video</label>
+    </div>
+    <div class="row">
+      <label class="check"><input id="chk-autostart" type="checkbox" /> Tự khởi động SnapPod khi mở máy</label>
+    </div>
+    <div class="muted" style="margin-top:6px">
+      Phím tắt: <b>Ctrl+Shift+S</b> chụp vùng · <b>Ctrl+Shift+F</b> toàn màn hình · <b>Ctrl+Shift+R</b> quay video · <b>Ctrl+Shift+K</b> hút màu
+    </div>
+    <div id="set-status" class="status-line"></div>
+    <div class="row" style="justify-content: flex-end; margin-top: 8px; margin-bottom: 0;">
+      <button id="btn-quit" class="danger">Thoát hoàn toàn</button>
+    </div>
+  </div>
+
+  <script src="toolbar.js"></script>
+</body>
+</html>

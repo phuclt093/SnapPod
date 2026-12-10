@@ -16,35 +16,29 @@
   <header class="top">
     <a class="brand" href="index.html">SnapPod</a>
     <nav class="nav">
-      <a href="index.html">Trang chủ</a>
+      <a href="huong-dan.html">Hướng dẫn</a>
       <a href="download.html" class="btn-nav">Tải về</a>
     </nav>
   </header>
   <main class="wrap page-head">
     <p class="kicker">Tải về</p>
-    <h1>Bản cài Windows và Linux</h1>
-    <p class="sub">Bộ Electron (~80 MB). Linux: gói .deb. Windows: trình cài .exe khi đã đóng gói.</p>
+    <h1>Chọn máy đang dùng</h1>
+    <p class="sub">File khoảng 80 MB. Windows lấy .exe, Linux lấy .deb.</p>
     <div class="os-pick">
-      <a class="os-card" id="dl-windows" href="downloads/SnapPod-Setup-1.0.1.exe" download>
+      <a class="os-card" id="dl-windows" href="https://github.com/phuclt093/SnapPod/releases/download/v1.0.1/SnapPod-Setup-1.0.1.exe">
         <div class="os-logo">Win</div>
         <h3>Windows</h3>
-        <p>SnapPod-Setup-1.0.1.exe</p>
-        <span class="btn">Tải file .exe</span>
+        <p>Trình cài .exe</p>
+        <span class="btn">Tải Windows</span>
       </a>
-      <a class="os-card" id="dl-linux" href="downloads/snappod_1.0.1_amd64.deb" download>
+      <a class="os-card" id="dl-linux" href="https://github.com/phuclt093/SnapPod/releases/download/v1.0.1/snappod_1.0.1_amd64.deb">
         <div class="os-logo">Deb</div>
         <h3>Linux</h3>
-        <p>snappod_1.0.1_amd64.deb</p>
-        <span class="btn">Tải file .deb</span>
+        <p>Gói .deb</p>
+        <span class="btn">Tải Linux</span>
       </a>
     </div>
     <p class="sub" id="osHint"></p>
-    <details class="card">
-      <summary>Cài đặt</summary>
-      <p><strong>Windows:</strong> chạy file .exe.</p>
-      <p><strong>Linux:</strong></p>
-      <pre>sudo apt install ./snappod_1.0.1_amd64.deb</pre>
-    </details>
   </main>
   <script>
     (function () {

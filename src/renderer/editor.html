@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>SnapPod — Chỉnh sửa & Ghi chú ảnh</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    html, body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 8px 10px; background: #131d31; border-bottom: 1px solid var(--border);
+    }
+    .group { display: inline-flex; align-items: center; gap: 4px; padding-right: 8px; border-right: 1px solid var(--border); }
+    .group:last-child { border-right: none; padding-right: 0; }
+    .tool-btn { min-width: 34px; height: 32px; padding: 4px 8px; font-size: 13px; }
+    .swatch {
+      width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent;
+      padding: 0; cursor: pointer;
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.14); }
+    .stage {
+      flex: 1; overflow: auto; background: #090e1a;
+      background-image: radial-gradient(#1e293b 1px, transparent 1px);
+      background-size: 18px 18px;
+      display: grid; place-items: center; padding: 24px; position: relative;
+    }
+    .canvas-wrap { position: relative; display: inline-block; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65); }
+    #cv { display: block; cursor: crosshair; }
+    .text-editor {
+      position: absolute; display: none; z-index: 20;
+      background: rgba(15, 23, 42, 0.92); color: #fff;
+      border: 2px solid var(--accent); border-radius: 6px;
+      padding: 4px 8px; font-weight: 700; min-width: 160px; outline: none;
+    }
+    .crop-bar {
+      position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%);
+      display: none; gap: 8px; padding: 8px 12px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid var(--accent);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.55); z-index: 30;
+    }
+    .crop-bar.show { display: flex; align-items: center; }
+    .statusbar {
+      height: 28px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; font-size: 12px; color: var(--fg2);
+      background: #0f172a; border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="group" id="tool-group">
+      <button class="tool-btn" data-tool="select" title="Chọn & Di chuyển (V)">👆</button>
+      <button class="tool-btn active" data-tool="arrow" title="Vẽ mũi tên (A)">↗</button>
+      <button class="tool-btn" data-tool="rect" title="Khung chữ nhật (R)">▭</button>
+      <button class="tool-btn" data-tool="ellipse" title="Khoanh tròn (O)">◯</button>
+      <button class="tool-btn" data-tool="step" title="Đánh số bước 1, 2, 3… (N)">①</button>
+      <button class="tool-btn" data-tool="text" title="Chèn chữ (T)">T</button>
+      <button class="tool-btn" data-tool="highlight" title="Bút đánh dấu Highlight (H)">🖍</button>
+      <button class="tool-btn" data-tool="blur" title="Làm mờ / Che thông tin nhạy cảm (B)">▓</button>
+      <button class="tool-btn" data-tool="pen" title="Vẽ tự do (P)">✏</button>
+      <button class="tool-btn" data-tool="crop" title="Cắt ảnh (C)">✂</button>
+    </div>
+
+    <div class="group" id="color-group">
+      <button class="swatch active" data-color="#ef4444" style="background:#ef4444" title="Đỏ"></button>
+      <button class="swatch" data-color="#facc15" style="background:#facc15" title="Vàng"></button>
+      <button class="swatch" data-color="#38bdf8" style="background:#38bdf8" title="Xanh dương"></button>
+      <button class="swatch" data-color="#22c55e" style="background:#22c55e" title="Xanh lá"></button>
+      <button class="swatch" data-color="#ffffff" style="background:#ffffff" title="Trắng"></button>
+      <button class="swatch" data-color="#0f172a" style="background:#0f172a;border-color:#64748b" title="Đen"></button>
+      <input id="in-color" type="color" value="#ef4444" title="Chọn màu bất kỳ" style="width:26px;height:26px;border:none;background:none;padding:0;cursor:pointer" />
+      <select id="sel-width" title="Độ dày nét">
+        <option value="2">Mảnh</option>
+        <option value="4" selected>Vừa</option>
+        <option value="7">Đậm</option>
+        <option value="11">Rất đậm</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <button id="btn-undo" class="tool-btn" title="Hoàn tác (Ctrl+Z)">↶</button>
+      <button id="btn-redo" class="tool-btn" title="Làm lại (Ctrl+Y)">↷</button>
+      <button id="btn-del" class="tool-btn" title="Xóa đối tượng đang chọn (Delete)">🗑</button>
+      <button id="btn-zout" class="tool-btn" title="Thu nhỏ">−</button>
+      <button id="btn-zfit" class="tool-btn" title="Vừa cửa sổ">Vừa</button>
+      <button id="btn-zin" class="tool-btn" title="Phóng to">+</button>
+    </div>
+
+    <div style="flex:1"></div>
+
+    <div class="group">
+      <button id="btn-copy" class="primary" title="Chép ảnh vào Clipboard (Ctrl+C)">📋 Chép ảnh</button>
+      <button id="btn-save" title="Lưu nhanh vào thư mục SnapPod (Ctrl+S)">💾 Lưu</button>
+      <button id="btn-saveas" title="Lưu thành file khác…">Lưu thành…</button>
+    </div>
+  </div>
+
+  <div id="stage" class="stage">
+    <div id="wrap" class="canvas-wrap">
+      <canvas id="cv"></canvas>
+      <input id="text-in" class="text-editor" type="text" placeholder="Nhập chú thích rồi Enter…" />
+    </div>
+  </div>
+
+  <div id="crop-bar" class="crop-bar">
+    <span id="crop-info" class="muted"></span>
+    <button id="btn-crop-ok" class="primary">✓ Cắt vùng này</button>
+    <button id="btn-crop-cancel">Hủy</button>
+  </div>
+
+  <div class="statusbar">
+    <span id="st-left">Sẵn sàng</span>
+    <span id="st-right">100%</span>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="editor.js"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SnapPod — Chụp màn hình &amp; ghi chú ảnh</title>
+  <title>SnapPod — Chụp màn hình</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="stylesheet" href="site-pages.css" />
 </head>
@@ -16,56 +16,51 @@
   <header class="top">
     <a class="brand" href="index.html">SnapPod</a>
     <nav class="nav">
-      <a href="index.html#tinh-nang">Tính năng</a>
+      <a href="huong-dan.html">Hướng dẫn</a>
       <a href="download.html" class="btn-nav">Tải về</a>
     </nav>
   </header>
   <div class="hero-band">
     <section class="hero">
       <div>
-        <p class="kicker">Chụp màn hình trên máy bạn</p>
-        <h1>Chụp, ghi chú ảnh và quay video màn hình</h1>
-        <p class="sub">Thanh công cụ nổi, vùng chọn, toàn màn hình, mũi tên, đánh số bước, làm mờ, hút màu, quay màn hình. Chạy local.</p>
+        <p class="kicker">Chụp · ghi chú · quay</p>
+        <h1>Chụp màn hình, khoanh chỗ cần nói, gửi ngay</h1>
+        <p class="sub">Dùng khi hướng dẫn đồng nghiệp, báo lỗi, gửi khách hàng: chụp vùng, vẽ mũi tên, đánh số bước, làm mờ thông tin nhạy cảm, hoặc quay video màn hình. Chạy trên máy bạn.</p>
         <div class="row">
           <a class="btn js-dl" href="download.html">Tải về</a>
-          <a class="btn ghost" href="download.html">Chọn hệ điều hành</a>
+          <a class="btn ghost" href="huong-dan.html">Cách dùng</a>
         </div>
       </div>
-      <aside class="card">
-        <h3>Phím tắt</h3>
-        <p>Vùng chọn · Toàn màn hình · Quay video · Hút màu. Chép ảnh một phím, lưu PNG/JPG.</p>
+      <aside class="viewfinder">
+        <h3>Khung ngắm</h3>
+        <p>Vùng chọn · Toàn màn hình · Cửa sổ · Hẹn giờ</p>
+        <p>Vẽ: mũi tên, khung, số ①②③, chữ, làm mờ</p>
+        <p>Chép ảnh một phím, lưu PNG/JPG</p>
       </aside>
     </section>
   </div>
   <main class="wrap">
-    <section id="tinh-nang">
-      <h2>Tính năng</h2>
-      <div class="grid">
-        <div class="card"><h3>Chụp</h3><p>Vùng, cửa sổ, toàn màn hình, hẹn giờ.</p></div>
-        <div class="card"><h3>Ghi chú</h3><p>Mũi tên, khung, số bước, chữ, làm mờ.</p></div>
-        <div class="card"><h3>Quay</h3><p>Toàn màn hình hoặc vùng, tùy chọn micro.</p></div>
-        <div class="card"><h3>Hút màu</h3><p>Kính lúp, chép mã màu vào clipboard.</p></div>
-      </div>
-    </section>
+    <h2>Làm được gì</h2>
+    <div class="grid">
+      <div class="card"><h3>Chụp</h3><p>Kéo chọn vùng, chụp cả màn hình, chọn cửa sổ, hoặc hẹn vài giây rồi chụp.</p></div>
+      <div class="card"><h3>Ghi chú trên ảnh</h3><p>Mũi tên, khung, khoanh tròn, đánh số bước, chữ, bút tô, làm mờ mật khẩu.</p></div>
+      <div class="card"><h3>Quay màn hình</h3><p>Cả màn, một cửa sổ hoặc một vùng. Có thể bật micro.</p></div>
+      <div class="card"><h3>Hút màu</h3><p>Phóng to từng điểm ảnh, bấm để chép mã màu.</p></div>
+    </div>
   </main>
   <footer class="site">
     <div class="foot-inner">
-      <div><strong style="color:#0f172a;">SnapPod</strong><p>Chụp màn hình · MIT.</p></div>
-      <div>
-        <a href="https://offitpod.pages.dev">OffitPod</a>
-        <a href="https://keypod.pages.dev">KeyPod</a>
-      </div>
-      <div><a href="download.html">Tải về</a></div>
+      <div>SnapPod — chụp màn hình trên máy.</div>
+      <div><a href="huong-dan.html">Hướng dẫn</a><a href="download.html">Tải về</a></div>
+      <div><a href="https://offitpod.pages.dev">OffitPod</a><a href="https://keypod.pages.dev">KeyPod</a></div>
     </div>
   </footer>
   <script>
     (function () {
-      var win = 'downloads/SnapPod-Setup-1.0.1.exe';
-      var lin = 'downloads/snappod_1.0.1_amd64.deb';
+      var win = 'https://github.com/phuclt093/SnapPod/releases/download/v1.0.1/SnapPod-Setup-1.0.1.exe';
+      var lin = 'https://github.com/phuclt093/SnapPod/releases/download/v1.0.1/snappod_1.0.1_amd64.deb';
       var file = /Win/i.test(navigator.userAgent || '') ? win : lin;
-      document.querySelectorAll('.js-dl').forEach(function (a) {
-        a.href = file; a.setAttribute('download', '');
-      });
+      document.querySelectorAll('.js-dl').forEach(function (a) { a.href = file; });
     })();
   </script>
 </body>
