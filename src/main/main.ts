@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import {
   app,
   BrowserWindow,
@@ -22,8 +22,10 @@ import {
   computeCaptureThumbnailSize,
   computeVirtualBounds,
   computeVirtualCropRect,
+  findDisplayAtPhysicalPoint,
   findDisplayAtPoint,
   matchScreenSourceForDisplay,
+  parseCursorPointOutput,
 } from '../shared/displays';
 import type {
   CaptureSourceItem,
@@ -88,9 +90,105 @@ function getOrderedDisplays(): Electron.Display[] {
   });
 }
 
-function getCursorDisplay(): Electron.Display {
+// Trên Linux X11 (Chromium/Electron Ozone X11), screen.getCursorScreenPoint() trả về
+// giá trị cache `last_cursor_location_` khi mọi cửa sổ ứng dụng đang bị ẩn xuống khay hệ thống.
+// Script Python/ctypes nhỏ này hỏi thẳng X server qua XQueryPointer (~18ms) để luôn lấy đúng màn hình con trỏ hiện tại.
+const LINUX_X11_QUERY_POINTER_PY = [
+  'import ctypes, sys',
+  'lib = None',
+  'for name in ("libX11.so.6", "libX11.so"):',
+  '    try:',
+  '        lib = ctypes.CDLL(name)',
+  '        break',
+  '    except OSError:',
+  '        pass',
+  'if lib is None:',
+  '    sys.exit(1)',
+  'lib.XOpenDisplay.argtypes = [ctypes.c_char_p]',
+  'lib.XOpenDisplay.restype = ctypes.c_void_p',
+  'lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]',
+  'lib.XDefaultRootWindow.restype = ctypes.c_ulong',
+  'lib.XQueryPointer.argtypes = [',
+  '    ctypes.c_void_p, ctypes.c_ulong,',
+  '    ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),',
+  '    ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),',
+  '    ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),',
+  '    ctypes.POINTER(ctypes.c_uint),',
+  ']',
+  'lib.XQueryPointer.restype = ctypes.c_int',
+  'lib.XCloseDisplay.argtypes = [ctypes.c_void_p]',
+  'lib.XCloseDisplay.restype = ctypes.c_int',
+  'dpy = lib.XOpenDisplay(None)',
+  'if not dpy:',
+  '    sys.exit(1)',
+  'try:',
+  '    root = lib.XDefaultRootWindow(dpy)',
+  '    rr, cr = ctypes.c_ulong(), ctypes.c_ulong()',
+  '    rx, ry, wx, wy = ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int()',
+  '    mask = ctypes.c_uint()',
+  '    ok = lib.XQueryPointer(dpy, root, ctypes.byref(rr), ctypes.byref(cr), ctypes.byref(rx), ctypes.byref(ry), ctypes.byref(wx), ctypes.byref(wy), ctypes.byref(mask))',
+  '    if ok:',
+  '        print(f"{rx.value} {ry.value}")',
+  'finally:',
+  '    lib.XCloseDisplay(dpy)',
+].join('\n');
+
+let x11PythonUnavailable = false;
+let x11XdotoolUnavailable = false;
+
+function isLinuxX11Session(): boolean {
+  return process.platform === 'linux' && Boolean(process.env.DISPLAY) && process.env.XDG_SESSION_TYPE !== 'wayland';
+}
+
+function queryLinuxX11CursorPointPx(): { x: number; y: number } | null {
+  if (!isLinuxX11Session()) return null;
+
+  if (!x11PythonUnavailable) {
+    try {
+      const out = execFileSync('python3', ['-c', LINUX_X11_QUERY_POINTER_PY], {
+        encoding: 'utf8',
+        timeout: 350,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      const pt = parseCursorPointOutput(out);
+      if (pt) return pt;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        x11PythonUnavailable = true;
+      }
+    }
+  }
+
+  if (!x11XdotoolUnavailable) {
+    try {
+      const out = execFileSync('xdotool', ['getmouselocation', '--shell'], {
+        encoding: 'utf8',
+        timeout: 350,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      const pt = parseCursorPointOutput(out);
+      if (pt) return pt;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        x11XdotoolUnavailable = true;
+      }
+    }
+  }
+
+  return null;
+}
+
+function getCursorDisplay(preferLive = true): Electron.Display {
+  const allDisplays = screen.getAllDisplays();
+  if (preferLive && allDisplays.length > 1) {
+    const livePx = queryLinuxX11CursorPointPx();
+    if (livePx) {
+      const matched = findDisplayAtPhysicalPoint(livePx, allDisplays);
+      if (matched) return matched;
+    }
+  }
   const pt = screen.getCursorScreenPoint();
-  return findDisplayAtPoint(pt, screen.getAllDisplays()) || screen.getDisplayNearestPoint(pt);
+  return findDisplayAtPoint(pt, allDisplays) || screen.getDisplayNearestPoint(pt);
 }
 
 function getDisplayLabel(disp: Electron.Display, index: number, primaryId: number): string {
@@ -311,7 +409,7 @@ async function captureDisplaysSnapshot(targets?: Electron.Display[]): Promise<Ca
 
 function broadcastActiveOverlayDisplay(force = false): void {
   if (!overlayWins.length) return;
-  const activeId = getCursorDisplay().id;
+  const activeId = getCursorDisplay(force).id;
   if (!force && activeId === lastOverlayCursorDisplayId) return;
   lastOverlayCursorDisplayId = activeId;
   for (const item of overlayWins) {

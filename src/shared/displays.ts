@@ -50,6 +50,51 @@ export function findDisplayAtPoint<T extends DisplayLike>(
   return best;
 }
 
+/**
+ * Tìm màn hình chứa tọa độ con trỏ theo pixel vật lý (vd kết quả trực tiếp từ X11 XQueryPointer).
+ * Tự quy đổi từng màn hình theo `scaleFactor` để hoạt động chính xác cả ở 100% lẫn HiDPI (125%/150%/200%).
+ */
+export function findDisplayAtPhysicalPoint<T extends DisplayLike>(
+  physPoint: { x: number; y: number },
+  displays: T[],
+): T | null {
+  if (!displays.length) return null;
+  const scaled = displays.map((d) => {
+    const sf = d.scaleFactor || 1;
+    return {
+      orig: d,
+      bounds: {
+        x: Math.round(d.bounds.x * sf),
+        y: Math.round(d.bounds.y * sf),
+        width: Math.max(1, Math.round(d.bounds.width * sf)),
+        height: Math.max(1, Math.round(d.bounds.height * sf)),
+      },
+      scaleFactor: 1,
+      id: d.id,
+    };
+  });
+  const hit = findDisplayAtPoint(physPoint, scaled);
+  return hit ? hit.orig : null;
+}
+
+/**
+ * Parse tọa độ con trỏ từ chuỗi đầu ra của helper X11 (`"1920 540"` hoặc `X=1920\nY=540`).
+ */
+export function parseCursorPointOutput(raw: string): { x: number; y: number } | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+  const plain = /^(-?\d+)\s+(-?\d+)$/.exec(trimmed);
+  if (plain) {
+    return { x: Number(plain[1]), y: Number(plain[2]) };
+  }
+  const xm = /\bX=(-?\d+)/i.exec(trimmed);
+  const ym = /\bY=(-?\d+)/i.exec(trimmed);
+  if (xm && ym) {
+    return { x: Number(xm[1]), y: Number(ym[1]) };
+  }
+  return null;
+}
+
 /** Tính khung bao (virtual desktop bounds) chứa tất cả các màn hình */
 export function computeVirtualBounds(displays: DisplayLike[]): Rect {
   if (!displays.length) return { x: 0, y: 0, w: 0, h: 0 };

@@ -16,8 +16,10 @@ import {
   computeCaptureThumbnailSize,
   computeVirtualBounds,
   computeVirtualCropRect,
+  findDisplayAtPhysicalPoint,
   findDisplayAtPoint,
   matchScreenSourceForDisplay,
+  parseCursorPointOutput,
 } from '../src/shared/displays';
 import { defaultSettings, loadSettings, saveSettings } from '../src/main/settings';
 import type { Annotation } from '../src/shared/types';
@@ -129,4 +131,21 @@ test('displays: findDisplayAtPoint xác định đúng màn hình theo tọa đ�
   // Điểm hơi vượt biên (rounding) vẫn chọn đúng màn hình gần nhất
   assert.equal(findDisplayAtPoint({ x: 3840, y: 500 }, displays)?.id, 1);
   assert.equal(findDisplayAtPoint({ x: -5, y: 500 }, displays)?.id, 2);
+});
+
+test('displays: findDisplayAtPhysicalPoint & parseCursorPointOutput cho Linux X11 XQueryPointer', () => {
+  const hidpiLeft = { id: 10, label: 'DP-1', bounds: { x: 0, y: 0, width: 1280, height: 720 }, scaleFactor: 1.5 };
+  const hidpiRight = { id: 20, label: 'HDMI-1', bounds: { x: 1280, y: 0, width: 1280, height: 720 }, scaleFactor: 1.5 };
+  const displays = [hidpiRight, hidpiLeft];
+
+  assert.equal(findDisplayAtPhysicalPoint({ x: 500, y: 300 }, displays)?.id, 10);
+  assert.equal(findDisplayAtPhysicalPoint({ x: 1919, y: 300 }, displays)?.id, 10);
+  assert.equal(findDisplayAtPhysicalPoint({ x: 1920, y: 300 }, displays)?.id, 20);
+  assert.equal(findDisplayAtPhysicalPoint({ x: 3500, y: 800 }, displays)?.id, 20);
+
+  assert.deepEqual(parseCursorPointOutput('1920 540\n'), { x: 1920, y: 540 });
+  assert.deepEqual(parseCursorPointOutput('-120 40'), { x: -120, y: 40 });
+  assert.deepEqual(parseCursorPointOutput('X=2560\nY=720\nSCREEN=0\nWINDOW=12345\n'), { x: 2560, y: 720 });
+  assert.equal(parseCursorPointOutput(''), null);
+  assert.equal(parseCursorPointOutput('invalid output'), null);
 });

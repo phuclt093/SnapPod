@@ -222,7 +222,10 @@ $('btn-color').onclick = async () => {
 $('btn-folder').onclick = () => void window.snappod.openSaveDir();
 btnSettings.onclick = () => void setPanel(openPanel === 'settings' ? 'none' : 'settings');
 $('btn-set-close').onclick = () => void setPanel('none');
-$('btn-hide').onclick = () => void window.snappod.hideToolbar();
+$('btn-hide').onclick = async () => {
+  if (openPanel !== 'none') await setPanel('none');
+  await window.snappod.hideToolbar();
+};
 $('btn-quit').onclick = () => void window.snappod.quitApp();
 
 $('btn-pick-dir').onclick = async () => {
