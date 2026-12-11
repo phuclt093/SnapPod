@@ -22,6 +22,7 @@ import {
   parseCursorPointOutput,
 } from '../src/shared/displays';
 import { defaultSettings, loadSettings, saveSettings } from '../src/main/settings';
+import { compareVersions, selectSnapPodAsset } from '../src/shared/updater-utils';
 import type { Annotation } from '../src/shared/types';
 
 test('annotations: normalizeRect & clampRect', () => {
@@ -148,4 +149,24 @@ test('displays: findDisplayAtPhysicalPoint & parseCursorPointOutput cho Linux X1
   assert.deepEqual(parseCursorPointOutput('X=2560\nY=720\nSCREEN=0\nWINDOW=12345\n'), { x: 2560, y: 720 });
   assert.equal(parseCursorPointOutput(''), null);
   assert.equal(parseCursorPointOutput('invalid output'), null);
+});
+
+test('updater: so sánh SemVer và chọn asset đúng cho từng HĐH (Setup/Portable/.deb/.dmg)', () => {
+  assert.equal(compareVersions('1.0.2', '1.0.1'), 1);
+  assert.equal(compareVersions('v1.0.1', '1.0.1'), 0);
+  assert.equal(compareVersions('1.0.1', '1.1.0'), -1);
+  assert.equal(compareVersions('1.1.0', '1.1.0-rc.1'), 1);
+
+  const assets = [
+    { name: 'SnapPod-Setup-1.0.2.exe.blockmap', size: 1000, browser_download_url: 'https://example/bm' },
+    { name: 'SnapPod-Setup-1.0.2.exe', size: 80_000_000, browser_download_url: 'https://example/setup.exe' },
+    { name: 'SnapPod-Portable-1.0.2.exe', size: 80_000_000, browser_download_url: 'https://example/portable.exe' },
+    { name: 'snappod_1.0.2_amd64.deb', size: 78_000_000, browser_download_url: 'https://example/amd64.deb' },
+    { name: 'SnapPod-1.0.2-macOS.dmg', size: 85_000_000, browser_download_url: 'https://example/mac.dmg' },
+  ];
+
+  assert.equal(selectSnapPodAsset(assets, 'win32', 'x64', false)?.name, 'SnapPod-Setup-1.0.2.exe');
+  assert.equal(selectSnapPodAsset(assets, 'win32', 'x64', true)?.name, 'SnapPod-Portable-1.0.2.exe');
+  assert.equal(selectSnapPodAsset(assets, 'linux', 'x64')?.name, 'snappod_1.0.2_amd64.deb');
+  assert.equal(selectSnapPodAsset(assets, 'darwin', 'arm64')?.name, 'SnapPod-1.0.2-macOS.dmg');
 });

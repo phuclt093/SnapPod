@@ -1,4 +1,5 @@
 import type { SnapSettings } from '../shared/types';
+import type { UpdaterState } from '../shared/updater-utils';
 
 declare global {
   interface Window {
@@ -24,8 +25,12 @@ const chkMic = $<HTMLInputElement>('chk-mic');
 const chkAutostart = $<HTMLInputElement>('chk-autostart');
 const setStatus = $<HTMLDivElement>('set-status');
 const toastEl = $<HTMLDivElement>('toast');
+const updVersion = $<HTMLElement>('upd-version');
+const updMsg = $<HTMLDivElement>('upd-msg');
+const btnCheckUpdate = $<HTMLButtonElement>('btn-check-update');
 
 let currentSettings: SnapSettings | null = null;
+let currentUpdaterState: UpdaterState | null = null;
 let openPanel: 'none' | 'windows' | 'settings' = 'none';
 let toastTimer: number | undefined;
 
@@ -62,7 +67,8 @@ async function setPanel(next: 'none' | 'windows' | 'settings') {
     await window.snappod.resizeToolbar(idealToolbarWidth(), 76);
   } else if (next === 'settings') {
     await loadSettingsIntoUi();
-    await fitToolbarHeight(450, 560);
+    await loadUpdaterIntoUi();
+    await fitToolbarHeight(500, 620);
   } else if (next === 'windows') {
     await fitToolbarHeight(420, 560);
     await loadWindows();
@@ -80,6 +86,35 @@ async function loadSettingsIntoUi() {
   chkEditor.checked = currentSettings.openEditorAfterCapture;
   chkMic.checked = currentSettings.recordMic;
   chkAutostart.checked = currentSettings.autoStart;
+}
+
+function renderUpdaterState(st: UpdaterState) {
+  currentUpdaterState = st;
+  updVersion.textContent = `SnapPod v${st.currentVersion}`;
+  updMsg.textContent = st.message || `Phiên bản hiện tại: v${st.currentVersion}`;
+  btnSettings.classList.toggle('has-update', st.updateAvailable);
+
+  if (st.status === 'checking') {
+    btnCheckUpdate.textContent = 'Đang kiểm tra…';
+    btnCheckUpdate.disabled = true;
+  } else if (st.status === 'downloading') {
+    btnCheckUpdate.textContent = `Đang tải ${Math.round((st.progress || 0) * 100)}%…`;
+    btnCheckUpdate.disabled = true;
+  } else if (st.status === 'installing') {
+    btnCheckUpdate.textContent = 'Đang cài đặt…';
+    btnCheckUpdate.disabled = true;
+  } else if (st.updateAvailable) {
+    btnCheckUpdate.textContent = `Cập nhật v${st.latestVersion}`;
+    btnCheckUpdate.disabled = false;
+  } else {
+    btnCheckUpdate.textContent = 'Kiểm tra cập nhật';
+    btnCheckUpdate.disabled = false;
+  }
+}
+
+async function loadUpdaterIntoUi() {
+  const st = await window.snappod.getUpdaterState();
+  renderUpdaterState(st);
 }
 
 async function savePatch(patch: Partial<SnapSettings>) {
@@ -241,9 +276,18 @@ chkCopy.onchange = () => void savePatch({ autoCopyAfterCapture: chkCopy.checked 
 chkEditor.onchange = () => void savePatch({ openEditorAfterCapture: chkEditor.checked });
 chkMic.onchange = () => void savePatch({ recordMic: chkMic.checked });
 chkAutostart.onchange = () => void savePatch({ autoStart: chkAutostart.checked });
+btnCheckUpdate.onclick = async () => {
+  if (currentUpdaterState?.updateAvailable && currentUpdaterState.status === 'available') {
+    await window.snappod.installUpdate();
+  } else {
+    await window.snappod.checkForUpdates(true);
+  }
+};
 
 window.snappod.onToast((msg) => showToast(msg));
+window.snappod.onUpdaterStatus((st) => renderUpdaterState(st));
 
 setupWindowDrag();
 void loadSettingsIntoUi();
+void loadUpdaterIntoUi();
 requestAnimationFrame(() => void window.snappod.resizeToolbar(idealToolbarWidth(), 76));

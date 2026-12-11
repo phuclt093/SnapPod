@@ -352,6 +352,35 @@
       justify-content: space-between;
       margin-top: 8px;
     }
+    .update-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .update-meta {
+      font-size: 12px;
+      color: var(--fg2);
+      min-width: 0;
+    }
+    .update-meta strong {
+      color: var(--fg);
+    }
+    .ubtn.has-update {
+      position: relative;
+      border-color: var(--accent);
+      color: var(--accent-hover);
+    }
+    .ubtn.has-update::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
   </style>
 </head>
 <body>
@@ -472,6 +501,16 @@
         <div class="sc-item"><span>Toàn màn theo chuột</span><kbd>Ctrl+Shift+F</kbd></div>
         <div class="sc-item"><span>Quay video</span><kbd>Ctrl+Shift+R</kbd></div>
         <div class="sc-item"><span>Hút màu #HEX</span><kbd>Ctrl+Shift+K</kbd></div>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <div class="update-row">
+        <div class="update-meta">
+          <div><strong id="upd-version">SnapPod</strong></div>
+          <div id="upd-msg">Sẵn sàng kiểm tra bản cập nhật mới</div>
+        </div>
+        <button id="btn-check-update">Kiểm tra cập nhật</button>
       </div>
     </div>
 

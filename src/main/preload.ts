@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { CaptureSourceItem, DisplaySummary, EditorPayload, OverlayPayload, RecordPayload, Rect, SnapSettings } from '../shared/types';
+import type { UpdaterState } from '../shared/updater-utils';
 
 export const api = {
   // Cài đặt
@@ -76,6 +77,15 @@ export const api = {
   onToast: (fn: (msg: string) => void) => {
     ipcRenderer.removeAllListeners('ui:toast');
     ipcRenderer.on('ui:toast', (_ev, msg: string) => fn(msg));
+  },
+
+  // Tự cập nhật
+  getUpdaterState: (): Promise<UpdaterState> => ipcRenderer.invoke('updater:getState'),
+  checkForUpdates: (interactive = true): Promise<UpdaterState | undefined> => ipcRenderer.invoke('updater:check', interactive),
+  installUpdate: (): Promise<{ ok: boolean; message?: string } | undefined> => ipcRenderer.invoke('updater:install'),
+  onUpdaterStatus: (fn: (st: UpdaterState) => void) => {
+    ipcRenderer.removeAllListeners('updater:status');
+    ipcRenderer.on('updater:status', (_ev, st: UpdaterState) => fn(st));
   },
 };
 

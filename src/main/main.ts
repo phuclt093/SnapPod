@@ -18,6 +18,7 @@ import {
 } from 'electron';
 import { isAutoStartEnabled, setAutoStartEnabled } from './autostart';
 import { loadSettings, saveSettings } from './settings';
+import { createSnapPodUpdater } from './updater';
 import {
   computeCaptureThumbnailSize,
   computeVirtualBounds,
@@ -27,6 +28,7 @@ import {
   matchScreenSourceForDisplay,
   parseCursorPointOutput,
 } from '../shared/displays';
+import type { UpdaterState } from '../shared/updater-utils';
 import type {
   CaptureSourceItem,
   DisplaySummary,
@@ -49,6 +51,8 @@ let lastOverlayCursorDisplayId: number | null = null;
 let overlayRestoreToolbar = false;
 let recorderWin: BrowserWindow | null = null;
 let isQuitting = false;
+let refreshTrayMenu: (() => void) | null = null;
+let updater: ReturnType<typeof createSnapPodUpdater> | null = null;
 
 const preloadPath = () => path.join(__dirname, 'preload.js');
 const rendererFile = (name: string) => path.join(__dirname, '..', 'renderer', name);
@@ -675,11 +679,20 @@ function buildTray(): void {
           saveSettings(settings);
         },
       },
+      {
+        label: updater?.getState().updateAvailable
+          ? `Cập nhật SnapPod v${updater.getState().latestVersion}…`
+          : `Kiểm tra cập nhật… (v${app.getVersion()})`,
+        click: () => {
+          void updater?.checkForUpdates(true);
+        },
+      },
       { type: 'separator' },
       { label: 'Thoát SnapPod', click: () => { isQuitting = true; app.quit(); } },
     ]);
     tray?.setContextMenu(menu);
   };
+  refreshTrayMenu = refreshMenu;
   refreshMenu();
   tray.on('click', () => {
     const w = createToolbarWindow();
@@ -927,6 +940,21 @@ function registerIpc(): void {
   });
   ipcMain.handle('window:hideToolbar', () => { toolbarWin?.hide(); });
   ipcMain.handle('app:quit', () => { isQuitting = true; app.quit(); });
+  ipcMain.handle('updater:getState', (): UpdaterState => {
+    return (
+      updater?.getState() || {
+        status: 'idle',
+        currentVersion: app.getVersion(),
+        latestVersion: app.getVersion(),
+        updateAvailable: false,
+        progress: 0,
+        message: `Phiên bản hiện tại: v${app.getVersion()}`,
+        release: null,
+      }
+    );
+  });
+  ipcMain.handle('updater:check', (_ev, interactive = true) => updater?.checkForUpdates(Boolean(interactive)));
+  ipcMain.handle('updater:install', () => updater?.installUpdate());
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -944,9 +972,24 @@ if (!gotLock) {
     }
     saveSettings(settings);
 
+    updater = createSnapPodUpdater({
+      getIconPath: () => assetFile('icon.png'),
+      getParentWindow: () => (toolbarWin && !toolbarWin.isDestroyed() && toolbarWin.isVisible() ? toolbarWin : null),
+      onStateChanged: (st) => {
+        refreshTrayMenu?.();
+        if (toolbarWin && !toolbarWin.isDestroyed()) {
+          toolbarWin.webContents.send('updater:status', st);
+        }
+      },
+      onBeforeQuitForInstall: () => {
+        isQuitting = true;
+      },
+    });
+
     registerIpc();
     buildTray();
     registerShortcuts();
+    updater.scheduleBackgroundCheck(10_000);
 
     const startInBg = process.argv.includes('--background');
     const tb = createToolbarWindow();
