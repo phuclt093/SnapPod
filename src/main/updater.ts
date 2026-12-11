@@ -17,6 +17,7 @@ import {
 
 export const SNAPPOD_UPDATE_REPO = process.env.SNAPPOD_UPDATE_REPO || 'phuclt093/SnapPod';
 export const SNAPPOD_DOWNLOAD_PAGE = 'https://snappod.pages.dev/download.html';
+export const SNAPPOD_UPDATE_FEED = process.env.SNAPPOD_UPDATE_FEED || 'https://snappod.pages.dev/update.json';
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 interface UpdateMeta {
@@ -80,20 +81,8 @@ function runCommandAsync(cmd: string, args: string[]): Promise<{ ok: boolean; st
   });
 }
 
-async function fetchLatestSnapPodRelease(currentVersion: string): Promise<ReleaseCheckResult> {
-  const apiUrl = `https://api.github.com/repos/${SNAPPOD_UPDATE_REPO}/releases/latest`;
-  const res = await fetch(apiUrl, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': `SnapPod/${currentVersion}`,
-    },
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!res.ok) {
-    throw new Error(`GitHub API trả về HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as GithubReleasePayload;
-  const tagName = String(data.tag_name || '').trim();
+function releaseFromPayload(data: GithubReleasePayload & { version?: string; notes?: string; url?: string; publishedAt?: string }, currentVersion: string): ReleaseCheckResult {
+  const tagName = String(data.tag_name || data.version || '').trim();
   const latestVersion = tagName.replace(/^v/i, '');
   if (!latestVersion) {
     throw new Error('Không đọc được phiên bản phát hành mới nhất.');
@@ -103,13 +92,43 @@ async function fetchLatestSnapPodRelease(currentVersion: string): Promise<Releas
   return {
     currentVersion,
     latestVersion,
-    tagName,
+    tagName: tagName.startsWith('v') ? tagName : `v${latestVersion}`,
     updateAvailable: compareVersions(latestVersion, currentVersion) > 0,
-    releaseUrl: data.html_url || SNAPPOD_DOWNLOAD_PAGE,
-    releaseNotes: summarizeNotes(data.body),
-    publishedAt: data.published_at || '',
+    releaseUrl: data.html_url || data.url || SNAPPOD_DOWNLOAD_PAGE,
+    releaseNotes: summarizeNotes(data.body || data.notes),
+    publishedAt: data.published_at || data.publishedAt || '',
     asset,
   };
+}
+
+async function fetchLatestSnapPodRelease(currentVersion: string): Promise<ReleaseCheckResult> {
+  const ua = `SnapPod/${currentVersion}`;
+  const errors: string[] = [];
+  try {
+    const apiUrl = `https://api.github.com/repos/${SNAPPOD_UPDATE_REPO}/releases/latest`;
+    const res = await fetch(apiUrl, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': ua,
+      },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
+    return releaseFromPayload((await res.json()) as GithubReleasePayload, currentVersion);
+  } catch (err) {
+    errors.push(err instanceof Error ? err.message : String(err));
+  }
+  try {
+    const res = await fetch(SNAPPOD_UPDATE_FEED, {
+      headers: { Accept: 'application/json', 'User-Agent': ua },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) throw new Error(`Update feed HTTP ${res.status}`);
+    return releaseFromPayload((await res.json()) as GithubReleasePayload, currentVersion);
+  } catch (err) {
+    errors.push(err instanceof Error ? err.message : String(err));
+  }
+  throw new Error(errors.join(' | '));
 }
 
 async function downloadAsset(
