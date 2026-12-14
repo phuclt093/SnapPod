@@ -28,6 +28,8 @@ const toastEl = $<HTMLDivElement>('toast');
 const updVersion = $<HTMLElement>('upd-version');
 const updMsg = $<HTMLDivElement>('upd-msg');
 const btnCheckUpdate = $<HTMLButtonElement>('btn-check-update');
+const updBar = $<HTMLDivElement>('upd-bar');
+const updBarFill = $<HTMLDivElement>('upd-bar-fill');
 
 let currentSettings: SnapSettings | null = null;
 let currentUpdaterState: UpdaterState | null = null;
@@ -97,18 +99,28 @@ function renderUpdaterState(st: UpdaterState) {
   if (st.status === 'checking') {
     btnCheckUpdate.textContent = 'Đang kiểm tra…';
     btnCheckUpdate.disabled = true;
+    updBar.classList.add('show', 'indeterminate');
+    updBarFill.style.width = '38%';
   } else if (st.status === 'downloading') {
-    btnCheckUpdate.textContent = `Đang tải ${Math.round((st.progress || 0) * 100)}%…`;
+    const pct = Math.max(2, Math.min(100, Math.round((st.progress || 0) * 100)));
+    btnCheckUpdate.textContent = `Đang tải ${pct}%…`;
     btnCheckUpdate.disabled = true;
+    updBar.classList.add('show');
+    updBar.classList.remove('indeterminate');
+    updBarFill.style.width = `${pct}%`;
   } else if (st.status === 'installing') {
     btnCheckUpdate.textContent = 'Đang cài đặt…';
     btnCheckUpdate.disabled = true;
+    updBar.classList.add('show', 'indeterminate');
+    updBarFill.style.width = '38%';
   } else if (st.updateAvailable) {
     btnCheckUpdate.textContent = `Cập nhật v${st.latestVersion}`;
     btnCheckUpdate.disabled = false;
+    updBar.classList.remove('show', 'indeterminate');
   } else {
     btnCheckUpdate.textContent = 'Kiểm tra cập nhật';
     btnCheckUpdate.disabled = false;
+    updBar.classList.remove('show', 'indeterminate');
   }
 }
 
@@ -243,7 +255,10 @@ $('btn-delay').onclick = async () => {
   if (openPanel !== 'none') await setPanel('none');
   await window.snappod.captureRegion(s.countdownSeconds || 3);
 };
-btnWin.onclick = () => void setPanel(openPanel === 'windows' ? 'none' : 'windows');
+btnWin.onclick = async () => {
+  if (openPanel !== 'none') await setPanel('none');
+  await window.snappod.captureActiveWindow();
+};
 $('btn-win-refresh').onclick = () => void loadWindows();
 $('btn-win-close').onclick = () => void setPanel('none');
 $('btn-rec').onclick = async () => {
@@ -285,7 +300,15 @@ btnCheckUpdate.onclick = async () => {
 };
 
 window.snappod.onToast((msg) => showToast(msg));
-window.snappod.onUpdaterStatus((st) => renderUpdaterState(st));
+window.snappod.onUpdaterStatus((st) => {
+  renderUpdaterState(st);
+  if ((st.status === 'downloading' || st.status === 'installing') && openPanel !== 'settings') {
+    void setPanel('settings');
+  }
+});
+window.snappod.onOpenSettings(() => {
+  if (openPanel !== 'settings') void setPanel('settings');
+});
 
 setupWindowDrag();
 void loadSettingsIntoUi();

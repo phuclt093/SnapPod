@@ -443,6 +443,17 @@ $('btn-saveas').onclick = () => void saveImage(true);
 
 window.addEventListener('keydown', (e) => {
   if (document.activeElement === textIn) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (cropRect) {
+      cropRect = null;
+      cropBar.classList.remove('show');
+      render();
+      return;
+    }
+    void window.snappod.closeCurrentWindow();
+    return;
+  }
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'c') { e.preventDefault(); void copyImage(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); void saveImage(e.shiftKey); return; }

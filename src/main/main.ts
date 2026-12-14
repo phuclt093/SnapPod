@@ -25,9 +25,11 @@ import {
   computeVirtualCropRect,
   findDisplayAtPhysicalPoint,
   findDisplayAtPoint,
+  matchActiveWindowSource,
   matchScreenSourceForDisplay,
   parseCursorPointOutput,
 } from '../shared/displays';
+import type { ActiveWindowHint } from '../shared/displays';
 import type { UpdaterState } from '../shared/updater-utils';
 import type {
   CaptureSourceItem,
@@ -177,6 +179,113 @@ function queryLinuxX11CursorPointPx(): { x: number; y: number } | null {
         x11XdotoolUnavailable = true;
       }
     }
+  }
+
+  return null;
+}
+
+const LINUX_X11_ACTIVE_WINDOW_PY = [
+  'import ctypes, sys',
+  'lib = None',
+  'for name in ("libX11.so.6", "libX11.so"):',
+  '    try:',
+  '        lib = ctypes.CDLL(name)',
+  '        break',
+  '    except OSError:',
+  '        pass',
+  'if lib is None:',
+  '    sys.exit(1)',
+  'lib.XOpenDisplay.argtypes = [ctypes.c_char_p]',
+  'lib.XOpenDisplay.restype = ctypes.c_void_p',
+  'lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]',
+  'lib.XDefaultRootWindow.restype = ctypes.c_ulong',
+  'lib.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]',
+  'lib.XInternAtom.restype = ctypes.c_ulong',
+  'lib.XGetWindowProperty.argtypes = [',
+  '    ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long, ctypes.c_long,',
+  '    ctypes.c_int, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),',
+  '    ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_void_p),',
+  ']',
+  'lib.XGetWindowProperty.restype = ctypes.c_int',
+  'lib.XFree.argtypes = [ctypes.c_void_p]',
+  'lib.XCloseDisplay.argtypes = [ctypes.c_void_p]',
+  'dpy = lib.XOpenDisplay(None)',
+  'if not dpy:',
+  '    sys.exit(1)',
+  'try:',
+  '    root = lib.XDefaultRootWindow(dpy)',
+  '    atom = lib.XInternAtom(dpy, b"_NET_ACTIVE_WINDOW", 0)',
+  '    t, fmt, n, ba, prop = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_void_p()',
+  '    if lib.XGetWindowProperty(dpy, root, atom, 0, 1, 0, 33, ctypes.byref(t), ctypes.byref(fmt), ctypes.byref(n), ctypes.byref(ba), ctypes.byref(prop)) == 0 and prop.value and n.value > 0:',
+  '        wid = ctypes.cast(prop, ctypes.POINTER(ctypes.c_ulong)).contents.value',
+  '        lib.XFree(prop)',
+  '        if wid:',
+  '            print(wid)',
+  'finally:',
+  '    lib.XCloseDisplay(dpy)',
+].join('\n');
+
+function queryActiveWindowHint(): ActiveWindowHint | null {
+  if (isLinuxX11Session()) {
+    if (!x11PythonUnavailable) {
+      try {
+        const out = execFileSync('python3', ['-c', LINUX_X11_ACTIVE_WINDOW_PY], {
+          encoding: 'utf8',
+          timeout: 350,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        if (/^\d+$/.test(out)) return { nativeId: out };
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') x11PythonUnavailable = true;
+      }
+    }
+    if (!x11XdotoolUnavailable) {
+      try {
+        const out = execFileSync('xdotool', ['getactivewindow'], {
+          encoding: 'utf8',
+          timeout: 350,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        if (/^\d+$/.test(out)) return { nativeId: out };
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') x11XdotoolUnavailable = true;
+      }
+    }
+    return null;
+  }
+
+  if (process.platform === 'win32') {
+    try {
+      const ps = [
+        'Add-Type -TypeDefinition "using System; using System.Text; using System.Runtime.InteropServices; public class W { [DllImport(\\"user32.dll\\")] public static extern IntPtr GetForegroundWindow(); [DllImport(\\"user32.dll\\", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int c); }"',
+        '$h = [W]::GetForegroundWindow()',
+        '$sb = New-Object System.Text.StringBuilder 512',
+        '[void][W]::GetWindowText($h, $sb, 512)',
+        'Write-Output ("$($h.ToInt64())|" + $sb.ToString())',
+      ].join('; ');
+      const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        encoding: 'utf8',
+        timeout: 1200,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      const idx = out.indexOf('|');
+      if (idx > 0) {
+        return { nativeId: out.slice(0, idx).trim(), title: out.slice(idx + 1).trim() };
+      }
+    } catch { /* ignore */ }
+    return null;
+  }
+
+  if (process.platform === 'darwin') {
+    try {
+      const out = execFileSync(
+        'osascript',
+        ['-e', 'tell application "System Events" to get name of first application process whose frontmost is true'],
+        { encoding: 'utf8', timeout: 500, stdio: ['ignore', 'pipe', 'ignore'] },
+      ).trim();
+      if (out) return { title: out };
+    } catch { /* ignore */ }
   }
 
   return null;
@@ -588,6 +697,43 @@ async function startOverlay(mode: OverlayMode, delaySec = 0): Promise<void> {
   }
 }
 
+async function captureActiveWindow(): Promise<void> {
+  const wasVisible = !!toolbarWin?.isVisible();
+  if (wasVisible) toolbarWin?.hide();
+  // Chờ ngắn để trình quản lý cửa sổ trả focus về cửa sổ ứng dụng phía dưới
+  await sleep(180);
+  try {
+    const hint = queryActiveWindowHint();
+    const allDisplays = getOrderedDisplays();
+    const thumbSize = computeCaptureThumbnailSize(allDisplays, allDisplays.length);
+    const list = await desktopCapturer.getSources({
+      types: ['window'],
+      thumbnailSize: thumbSize,
+    });
+    const matched = matchActiveWindowSource(list, hint);
+    if (!matched) {
+      notify('SnapPod', 'Không tìm thấy cửa sổ ứng dụng nào đang mở để chụp.');
+      return;
+    }
+    const sz = matched.thumbnail.getSize();
+    if (sz.width < 2 || sz.height < 2) {
+      notify('SnapPod', 'Cửa sổ đang chọn không thể chụp (có thể đang thu nhỏ).');
+      return;
+    }
+    handleCapturedImage(
+      matched.thumbnail.toDataURL(),
+      sz.width,
+      sz.height,
+      matched.name || 'Cửa sổ đang mở',
+      getCursorDisplay(),
+    );
+  } catch (e) {
+    notify('SnapPod lỗi', e instanceof Error ? e.message : String(e));
+  } finally {
+    if (wasVisible && toolbarWin && !toolbarWin.isDestroyed()) toolbarWin.showInactive();
+  }
+}
+
 async function captureFullscreen(delaySec = 0, explicitDisplayId?: number, interactiveOnMulti = false): Promise<void> {
   // Khi bấm từ nút Toolbar / Tray trên hệ thống nhiều màn hình, mở overlay để rê chuột chọn đúng màn cần chụp
   if (interactiveOnMulti && typeof explicitDisplayId !== 'number' && screen.getAllDisplays().length > 1) {
@@ -662,6 +808,7 @@ function buildTray(): void {
       { type: 'separator' },
       { label: `Chụp vùng chọn (${settings.shortcutRegion})`, click: () => void startOverlay('capture-region', 0) },
       { label: `Chụp toàn màn hình (${settings.shortcutFull})`, click: () => void captureFullscreen(0, undefined, true) },
+      { label: 'Chụp cửa sổ đang mở', click: () => void captureActiveWindow() },
       { label: `Chụp hẹn giờ (${settings.countdownSeconds}s)`, click: () => void startOverlay('capture-region', settings.countdownSeconds) },
       { label: `Hút màu màn hình (${settings.shortcutColor})`, click: () => void startOverlay('color-picker', 0) },
       { type: 'separator' },
@@ -684,6 +831,8 @@ function buildTray(): void {
           ? `Cập nhật SnapPod v${updater.getState().latestVersion}…`
           : `Kiểm tra cập nhật… (v${app.getVersion()})`,
         click: () => {
+          showToolbarOnCursorDisplay();
+          toolbarWin?.webContents.send('ui:openSettings');
           void updater?.checkForUpdates(true);
         },
       },
@@ -764,6 +913,7 @@ function registerIpc(): void {
     }));
   });
   ipcMain.handle('capture:color', () => startOverlay('color-picker', 0));
+  ipcMain.handle('capture:activeWindow', () => captureActiveWindow());
   ipcMain.handle('capture:sources', async (): Promise<CaptureSourceItem[]> => {
     const list = await desktopCapturer.getSources({
       types: ['screen', 'window'],
@@ -939,6 +1089,10 @@ function registerIpc(): void {
     toolbarDragState = null;
   });
   ipcMain.handle('window:hideToolbar', () => { toolbarWin?.hide(); });
+  ipcMain.handle('window:closeSelf', (ev) => {
+    const win = BrowserWindow.fromWebContents(ev.sender);
+    if (win && !win.isDestroyed()) win.close();
+  });
   ipcMain.handle('app:quit', () => { isQuitting = true; app.quit(); });
   ipcMain.handle('updater:getState', (): UpdaterState => {
     return (
@@ -977,6 +1131,10 @@ if (!gotLock) {
       getParentWindow: () => (toolbarWin && !toolbarWin.isDestroyed() && toolbarWin.isVisible() ? toolbarWin : null),
       onStateChanged: (st) => {
         refreshTrayMenu?.();
+        if (st.status === 'downloading' || st.status === 'installing') {
+          const w = createToolbarWindow();
+          if (!w.isVisible()) showToolbarOnCursorDisplay();
+        }
         if (toolbarWin && !toolbarWin.isDestroyed()) {
           toolbarWin.webContents.send('updater:status', st);
         }

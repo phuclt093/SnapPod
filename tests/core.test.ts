@@ -18,6 +18,7 @@ import {
   computeVirtualCropRect,
   findDisplayAtPhysicalPoint,
   findDisplayAtPoint,
+  matchActiveWindowSource,
   matchScreenSourceForDisplay,
   parseCursorPointOutput,
 } from '../src/shared/displays';
@@ -169,4 +170,17 @@ test('updater: so sánh SemVer và chọn asset đúng cho từng HĐH (Setup/Po
   assert.equal(selectSnapPodAsset(assets, 'win32', 'x64', true)?.name, 'SnapPod-Portable-1.0.2.exe');
   assert.equal(selectSnapPodAsset(assets, 'linux', 'x64')?.name, 'snappod_1.0.2_amd64.deb');
   assert.equal(selectSnapPodAsset(assets, 'darwin', 'arm64')?.name, 'SnapPod-1.0.2-macOS.dmg');
+});
+
+test('matchActiveWindowSource: ưu tiên khớp nativeId (X11/HWND), fallback tiêu đề & bỏ qua SnapPod/Desktop', () => {
+  const sources = [
+    { id: 'window:100:0', name: 'SnapPod' },
+    { id: 'window:200:0', name: 'Desktop' },
+    { id: 'window:46137348:0', name: 'YouTube — Fone' },
+    { id: 'window:99999:0', name: 'CodePod IDE' },
+  ];
+  assert.equal(matchActiveWindowSource(sources, { nativeId: 46137348 })?.id, 'window:46137348:0');
+  assert.equal(matchActiveWindowSource(sources, { title: 'CodePod IDE' })?.id, 'window:99999:0');
+  assert.equal(matchActiveWindowSource(sources, null)?.id, 'window:46137348:0');
+  assert.equal(matchActiveWindowSource([{ id: 'window:1:0', name: 'SnapPod' }], null), null);
 });

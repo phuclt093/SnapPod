@@ -237,3 +237,53 @@ export function computeVirtualCropRect(
   const y2 = Math.max(y + 1, Math.min(imageHeight, Math.round((target.bounds.y + target.bounds.height - vb.y) * sy)));
   return { x, y, w: x2 - x, h: y2 - y };
 }
+
+export interface ActiveWindowHint {
+  /** XID (Linux X11) hoặc HWND (Windows) dạng số nguyên thập phân */
+  nativeId?: string | number | null;
+  /** Tiêu đề cửa sổ / tên ứng dụng đang focus (dùng cho macOS hoặc fallback) */
+  title?: string | null;
+}
+
+const IGNORED_WINDOW_NAMES = new Set(['desktop', 'program manager', 'xfdesktop', 'nemo-desktop', '']);
+
+/**
+ * Chọn đúng nguồn cửa sổ đang focus từ danh sách `desktopCapturer.getSources({ types: ['window'] })`.
+ * Ưu tiên khớp native window ID (X11 XID / Win32 HWND) trong `window:<id>:0`, sau đó khớp tiêu đề,
+ * cuối cùng fallback sang cửa sổ đầu tiên theo z-order không thuộc SnapPod.
+ */
+export function matchActiveWindowSource<T extends ScreenSourceLike>(
+  sources: T[],
+  hint: ActiveWindowHint | null | undefined,
+): T | null {
+  const candidates = sources.filter((s) => {
+    const name = (s.name || '').trim();
+    const low = name.toLowerCase();
+    if (low.startsWith('snappod')) return false;
+    if (IGNORED_WINDOW_NAMES.has(low)) return false;
+    return true;
+  });
+  if (!candidates.length) return null;
+
+  const rawId = hint?.nativeId != null ? String(hint.nativeId).trim() : '';
+  if (rawId && /^\d+$/.test(rawId) && rawId !== '0') {
+    const byId = candidates.find((s) => {
+      const m = /^window:(\d+):/i.exec(s.id || '');
+      return m && m[1] === rawId;
+    });
+    if (byId) return byId;
+  }
+
+  const rawTitle = (hint?.title || '').trim().toLowerCase();
+  if (rawTitle && !rawTitle.startsWith('snappod')) {
+    const exact = candidates.find((s) => (s.name || '').trim().toLowerCase() === rawTitle);
+    if (exact) return exact;
+    const partial = candidates.find((s) => {
+      const n = (s.name || '').trim().toLowerCase();
+      return n.includes(rawTitle) || rawTitle.includes(n);
+    });
+    if (partial) return partial;
+  }
+
+  return candidates[0];
+}

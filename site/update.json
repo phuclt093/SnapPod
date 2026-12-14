@@ -1,29 +1,29 @@
 {
-  "version": "1.0.2",
-  "tag_name": "v1.0.2",
-  "html_url": "https://github.com/phuclt093/SnapPod/releases/tag/v1.0.2",
-  "notes": "Tự kiểm tra cập nhật từ bản cài (Windows / Linux / macOS).",
-  "published_at": "2026-12-11T06:31:49Z",
+  "version": "1.0.3",
+  "tag_name": "v1.0.3",
+  "html_url": "https://github.com/phuclt093/SnapPod/releases/tag/v1.0.3",
+  "notes": "Chụp trực tiếp cửa sổ đang focus (bỏ bảng chọn rườm rà), nhấn Esc đóng ngay cửa sổ chỉnh sửa ảnh và thêm thanh tiến trình loading trực quan khi cập nhật.",
+  "published_at": "2026-12-14T04:53:00Z",
   "assets": [
     {
-      "name": "SnapPod-Setup-1.0.2.exe",
+      "name": "SnapPod-Setup-1.0.3.exe",
       "size": 0,
-      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.2/SnapPod-Setup-1.0.2.exe"
+      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.3/SnapPod-Setup-1.0.3.exe"
     },
     {
-      "name": "SnapPod-Portable-1.0.2.exe",
+      "name": "SnapPod-Portable-1.0.3.exe",
       "size": 0,
-      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.2/SnapPod-Portable-1.0.2.exe"
+      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.3/SnapPod-Portable-1.0.3.exe"
     },
     {
-      "name": "snappod_1.0.2_amd64.deb",
+      "name": "snappod_1.0.3_amd64.deb",
       "size": 0,
-      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.2/snappod_1.0.2_amd64.deb"
+      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.3/snappod_1.0.3_amd64.deb"
     },
     {
-      "name": "SnapPod-1.0.2-macOS.dmg",
+      "name": "SnapPod-1.0.3-macOS.dmg",
       "size": 0,
-      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.2/SnapPod-1.0.2-macOS.dmg"
+      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.3/SnapPod-1.0.3-macOS.dmg"
     }
   ]
 }

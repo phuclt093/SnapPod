@@ -366,6 +366,32 @@
     .update-meta strong {
       color: var(--fg);
     }
+    .upd-bar {
+      display: none;
+      margin-top: 8px;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .upd-bar.show {
+      display: block;
+    }
+    .upd-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #2563eb);
+      transition: width .16s ease;
+    }
+    .upd-bar.indeterminate .upd-bar-fill {
+      width: 38% !important;
+      animation: updSlide 1.1s ease-in-out infinite;
+    }
+    @keyframes updSlide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(280%); }
+    }
     .ubtn.has-update {
       position: relative;
       border-color: var(--accent);
@@ -403,9 +429,9 @@
       <span>Toàn màn</span>
     </button>
 
-    <button id="btn-win" class="abtn" title="Chọn chụp từng màn hình hoặc cửa sổ đang mở">
+    <button id="btn-win" class="abtn" title="Chụp ngay cửa sổ đang mở (đang focus)">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg>
-      <span>Màn / Cửa sổ</span>
+      <span>Cửa sổ</span>
     </button>
 
     <button id="btn-delay" class="abtn" title="Hẹn giờ rồi chụp vùng chọn (kịp mở menu hoặc di sang màn hình khác)">
@@ -512,6 +538,7 @@
         </div>
         <button id="btn-check-update">Kiểm tra cập nhật</button>
       </div>
+      <div id="upd-bar" class="upd-bar"><div id="upd-bar-fill" class="upd-bar-fill"></div></div>
     </div>
 
     <div class="footer-row">

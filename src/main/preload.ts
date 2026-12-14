@@ -14,6 +14,7 @@ export const api = {
   captureFullscreen: (delaySec = 0, displayId?: number, interactive = false): Promise<void> =>
     ipcRenderer.invoke('capture:fullscreen', { delaySec, displayId, interactive }),
   getDisplays: (): Promise<DisplaySummary[]> => ipcRenderer.invoke('capture:displays'),
+  captureActiveWindow: (): Promise<void> => ipcRenderer.invoke('capture:activeWindow'),
   captureWindowList: (): Promise<CaptureSourceItem[]> => ipcRenderer.invoke('capture:sources'),
   captureSourceById: (sourceId: string): Promise<void> => ipcRenderer.invoke('capture:source', sourceId),
   startColorPicker: (): Promise<void> => ipcRenderer.invoke('capture:color'),
@@ -73,6 +74,7 @@ export const api = {
   moveToolbarDrag: (): void => ipcRenderer.send('window:dragMove'),
   endToolbarDrag: (): void => ipcRenderer.send('window:dragEnd'),
   hideToolbar: (): Promise<void> => ipcRenderer.invoke('window:hideToolbar'),
+  closeCurrentWindow: (): Promise<void> => ipcRenderer.invoke('window:closeSelf'),
   quitApp: (): Promise<void> => ipcRenderer.invoke('app:quit'),
   onToast: (fn: (msg: string) => void) => {
     ipcRenderer.removeAllListeners('ui:toast');
@@ -86,6 +88,10 @@ export const api = {
   onUpdaterStatus: (fn: (st: UpdaterState) => void) => {
     ipcRenderer.removeAllListeners('updater:status');
     ipcRenderer.on('updater:status', (_ev, st: UpdaterState) => fn(st));
+  },
+  onOpenSettings: (fn: () => void) => {
+    ipcRenderer.removeAllListeners('ui:openSettings');
+    ipcRenderer.on('ui:openSettings', () => fn());
   },
 };
 
