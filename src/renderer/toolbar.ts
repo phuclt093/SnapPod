@@ -1,3 +1,9 @@
+import {
+  DEFAULT_SHORTCUTS,
+  formatShortcutLabel,
+  keyEventToAccelerator,
+} from '../shared/shortcuts';
+import type { ShortcutSettingKey } from '../shared/shortcuts';
 import type { SnapSettings } from '../shared/types';
 import type { UpdaterState } from '../shared/updater-utils';
 
@@ -14,8 +20,14 @@ const panelSet = $<HTMLDivElement>('panel-settings');
 const dispRow = $<HTMLDivElement>('disp-row');
 const winGrid = $<HTMLDivElement>('win-grid');
 const lblDelay = $<HTMLSpanElement>('lbl-delay');
+const btnRegion = $<HTMLButtonElement>('btn-region');
+const btnFull = $<HTMLButtonElement>('btn-full');
 const btnWin = $<HTMLButtonElement>('btn-win');
+const btnRec = $<HTMLButtonElement>('btn-rec');
+const btnColor = $<HTMLButtonElement>('btn-color');
 const btnSettings = $<HTMLButtonElement>('btn-settings');
+const btnScReset = $<HTMLButtonElement>('btn-sc-reset');
+const shortcutButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.sc-key[data-sc-key]'));
 const inDir = $<HTMLInputElement>('in-dir');
 const selFmt = $<HTMLSelectElement>('sel-fmt');
 const inDelay = $<HTMLInputElement>('in-delay');
@@ -35,6 +47,9 @@ let currentSettings: SnapSettings | null = null;
 let currentUpdaterState: UpdaterState | null = null;
 let openPanel: 'none' | 'windows' | 'settings' = 'none';
 let toastTimer: number | undefined;
+let recordingShortcutKey: ShortcutSettingKey | null = null;
+let failedShortcuts = new Set<string>();
+const isMacPlatform = /Mac/i.test(navigator.platform || navigator.userAgent);
 
 function showToast(msg: string) {
   toastEl.textContent = msg;
@@ -60,6 +75,7 @@ async function fitToolbarHeight(minH: number, maxH: number) {
 }
 
 async function setPanel(next: 'none' | 'windows' | 'settings') {
+  if (next !== 'settings') stopShortcutRecording();
   openPanel = next;
   panelWin.classList.toggle('open', next === 'windows');
   panelSet.classList.toggle('open', next === 'settings');
@@ -70,7 +86,7 @@ async function setPanel(next: 'none' | 'windows' | 'settings') {
   } else if (next === 'settings') {
     await loadSettingsIntoUi();
     await loadUpdaterIntoUi();
-    await fitToolbarHeight(500, 620);
+    await fitToolbarHeight(560, 700);
   } else if (next === 'windows') {
     await fitToolbarHeight(420, 560);
     await loadWindows();
@@ -78,8 +94,52 @@ async function setPanel(next: 'none' | 'windows' | 'settings') {
   }
 }
 
+function updateShortcutUi() {
+  if (!currentSettings) return;
+  const tag = (acc: string) => (acc.trim() ? ` (${formatShortcutLabel(acc, isMacPlatform)})` : '');
+  btnRegion.title = `Chụp vùng chọn trên bất kỳ màn hình nào${tag(currentSettings.shortcutRegion)}`;
+  btnFull.title = `Chụp toàn màn hình theo con trỏ chuột${tag(currentSettings.shortcutFull)}`;
+  btnWin.title = `Chọn cửa sổ đang mở trên màn hình để chụp${tag(currentSettings.shortcutWindow)}`;
+  btnRec.title = `Quay video màn hình hoặc khoanh vùng quay${tag(currentSettings.shortcutRecord)}`;
+  btnColor.title = `Hút màu trên mọi màn hình — lấy mã #HEX${tag(currentSettings.shortcutColor)}`;
+
+  for (const btn of shortcutButtons) {
+    const key = btn.dataset.scKey as ShortcutSettingKey;
+    const isRec = recordingShortcutKey === key;
+    const acc = currentSettings[key] || '';
+    const isConflict = !isRec && failedShortcuts.has(key);
+    btn.classList.toggle('recording', isRec);
+    btn.classList.toggle('empty', !isRec && !acc.trim());
+    btn.classList.toggle('conflict', isConflict);
+    if (isRec) {
+      btn.textContent = 'Nhấn tổ hợp phím…';
+      btn.title = 'Nhấn tổ hợp phím mới · Backspace để tắt · Esc để hủy';
+    } else {
+      btn.textContent = formatShortcutLabel(acc, isMacPlatform);
+      btn.title = isConflict
+        ? 'Phím tắt này đang bị hệ thống hoặc ứng dụng khác giữ — hãy đổi sang tổ hợp phím khác'
+        : 'Bấm để đổi phím tắt';
+    }
+  }
+}
+
+function stopShortcutRecording() {
+  if (!recordingShortcutKey) return;
+  recordingShortcutKey = null;
+  updateShortcutUi();
+}
+
+async function refreshFailedShortcuts() {
+  try {
+    failedShortcuts = new Set(await window.snappod.getFailedShortcuts());
+  } catch {
+    failedShortcuts = new Set();
+  }
+}
+
 async function loadSettingsIntoUi() {
   currentSettings = await window.snappod.getSettings();
+  await refreshFailedShortcuts();
   inDir.value = currentSettings.saveDir;
   selFmt.value = currentSettings.imageFormat;
   inDelay.value = String(currentSettings.countdownSeconds);
@@ -88,6 +148,7 @@ async function loadSettingsIntoUi() {
   chkEditor.checked = currentSettings.openEditorAfterCapture;
   chkMic.checked = currentSettings.recordMic;
   chkAutostart.checked = currentSettings.autoStart;
+  updateShortcutUi();
 }
 
 function renderUpdaterState(st: UpdaterState) {
@@ -129,11 +190,23 @@ async function loadUpdaterIntoUi() {
   renderUpdaterState(st);
 }
 
-async function savePatch(patch: Partial<SnapSettings>) {
+async function savePatch(patch: Partial<SnapSettings>, customMsg?: string) {
   currentSettings = await window.snappod.saveSettings(patch);
+  await refreshFailedShortcuts();
   lblDelay.textContent = `Hẹn ${currentSettings.countdownSeconds || 3}s`;
-  setStatus.textContent = '✓ Đã tự động lưu cài đặt';
-  setTimeout(() => { if (setStatus.textContent.startsWith('✓')) setStatus.textContent = ''; }, 1800);
+  updateShortcutUi();
+  const patchKeys = Object.keys(patch);
+  const conflictKey = patchKeys.find((k) => failedShortcuts.has(k));
+  if (conflictKey) {
+    setStatus.style.color = '#b45309';
+    setStatus.textContent = '⚠ Phím tắt bị ứng dụng khác giữ, hãy chọn tổ hợp khác';
+  } else {
+    setStatus.style.color = '';
+    setStatus.textContent = customMsg || '✓ Đã tự động lưu cài đặt';
+    setTimeout(() => {
+      if (setStatus.textContent.startsWith('✓')) setStatus.textContent = '';
+    }, 1800);
+  }
 }
 
 async function loadWindows() {
@@ -257,7 +330,7 @@ $('btn-delay').onclick = async () => {
 };
 btnWin.onclick = async () => {
   if (openPanel !== 'none') await setPanel('none');
-  await window.snappod.captureActiveWindow();
+  await window.snappod.captureWindow(0);
 };
 $('btn-win-refresh').onclick = () => void loadWindows();
 $('btn-win-close').onclick = () => void setPanel('none');
@@ -299,6 +372,61 @@ btnCheckUpdate.onclick = async () => {
   }
 };
 
+for (const btn of shortcutButtons) {
+  btn.onclick = () => {
+    const key = btn.dataset.scKey as ShortcutSettingKey;
+    recordingShortcutKey = recordingShortcutKey === key ? null : key;
+    updateShortcutUi();
+  };
+}
+
+btnScReset.onclick = () => {
+  stopShortcutRecording();
+  void savePatch({ ...DEFAULT_SHORTCUTS }, '✓ Đã khôi phục phím tắt mặc định');
+};
+
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (!recordingShortcutKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (e.key === 'Escape') {
+      stopShortcutRecording();
+      return;
+    }
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      const targetKey = recordingShortcutKey;
+      recordingShortcutKey = null;
+      void savePatch({ [targetKey]: '' } as Partial<SnapSettings>, '✓ Đã tắt phím tắt');
+      return;
+    }
+
+    const acc = keyEventToAccelerator(e, isMacPlatform);
+    if (!acc) return;
+
+    const targetKey = recordingShortcutKey;
+    recordingShortcutKey = null;
+    const patch: Partial<SnapSettings> = { [targetKey]: acc };
+    // Nếu trùng với phím tắt khác của SnapPod thì tự động gỡ ở mục cũ để tránh đụng nhau
+    if (currentSettings) {
+      for (const btn of shortcutButtons) {
+        const other = btn.dataset.scKey as ShortcutSettingKey;
+        if (other !== targetKey && currentSettings[other] === acc) {
+          patch[other] = '';
+        }
+      }
+    }
+    void savePatch(patch, `✓ Đã đặt phím tắt ${formatShortcutLabel(acc, isMacPlatform)}`);
+  },
+  true,
+);
+
+window.addEventListener('blur', () => {
+  stopShortcutRecording();
+});
+
 window.snappod.onToast((msg) => showToast(msg));
 window.snappod.onUpdaterStatus((st) => {
   renderUpdaterState(st);
@@ -308,6 +436,9 @@ window.snappod.onUpdaterStatus((st) => {
 });
 window.snappod.onOpenSettings(() => {
   if (openPanel !== 'settings') void setPanel('settings');
+});
+window.snappod.onOpenWindowList(() => {
+  void setPanel('windows');
 });
 
 setupWindowDrag();

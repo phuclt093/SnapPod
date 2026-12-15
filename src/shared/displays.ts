@@ -1,4 +1,4 @@
-import type { Rect } from './types';
+import type { Rect, WindowRectItem } from './types';
 
 export interface DisplayLike {
   id: number;
@@ -286,4 +286,79 @@ export function matchActiveWindowSource<T extends ScreenSourceLike>(
   }
 
   return candidates[0];
+}
+
+export interface RawDesktopWindow {
+  id: string | number;
+  title?: string | null;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Chuẩn hóa danh sách khung cửa sổ toàn màn hình (theo pixel vật lý, thứ tự Z-order từ trên xuống dưới)
+ * sang tọa độ cục bộ (DIP) của từng màn hình, lọc bỏ SnapPod/Desktop và các phần nằm ngoài màn hình.
+ */
+export function normalizeWindowRectsForDisplay(
+  rawWindows: RawDesktopWindow[],
+  display: DisplayLike,
+): WindowRectItem[] {
+  const sf = display.scaleFactor || 1;
+  const dx = Math.round(display.bounds.x * sf);
+  const dy = Math.round(display.bounds.y * sf);
+  const dw = Math.max(1, Math.round(display.bounds.width * sf));
+  const dh = Math.max(1, Math.round(display.bounds.height * sf));
+
+  const out: WindowRectItem[] = [];
+  for (const w of rawWindows) {
+    if (!Number.isFinite(w.x) || !Number.isFinite(w.y) || !Number.isFinite(w.w) || !Number.isFinite(w.h)) {
+      continue;
+    }
+    if (w.w < 24 || w.h < 24) continue;
+    const title = (w.title || '').trim();
+    const low = title.toLowerCase();
+    if (low.startsWith('snappod')) continue;
+    if (low && IGNORED_WINDOW_NAMES.has(low)) continue;
+
+    const ix1 = Math.max(dx, Math.round(w.x));
+    const iy1 = Math.max(dy, Math.round(w.y));
+    const ix2 = Math.min(dx + dw, Math.round(w.x + w.w));
+    const iy2 = Math.min(dy + dh, Math.round(w.y + w.h));
+    const iw = ix2 - ix1;
+    const ih = iy2 - iy1;
+    if (iw < 24 || ih < 24) continue;
+
+    const lx = Math.max(0, Math.round((ix1 - dx) / sf));
+    const ly = Math.max(0, Math.round((iy1 - dy) / sf));
+    const lw = Math.min(display.bounds.width - lx, Math.max(1, Math.round(iw / sf)));
+    const lh = Math.min(display.bounds.height - ly, Math.max(1, Math.round(ih / sf)));
+    if (lw < 24 || lh < 24) continue;
+
+    out.push({
+      id: String(w.id),
+      title: title || 'Cửa sổ ứng dụng',
+      x: lx,
+      y: ly,
+      w: lw,
+      h: lh,
+    });
+  }
+  return out;
+}
+
+/** Tìm cửa sổ trên cùng (theo Z-order) đang chứa tọa độ con trỏ (x, y) trong không gian cục bộ của màn hình */
+export function findWindowAtPoint(
+  windows: WindowRectItem[] | null | undefined,
+  x: number,
+  y: number,
+): WindowRectItem | null {
+  if (!windows || !windows.length) return null;
+  for (const w of windows) {
+    if (x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h) {
+      return w;
+    }
+  }
+  return null;
 }

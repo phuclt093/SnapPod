@@ -10,6 +10,7 @@ export interface SnapSettings {
   recordMic: boolean;
   shortcutRegion: string;
   shortcutFull: string;
+  shortcutWindow: string;
   shortcutRecord: string;
   shortcutColor: string;
 }
@@ -21,7 +22,21 @@ export interface Rect {
   h: number;
 }
 
-export type OverlayMode = 'capture-region' | 'capture-fullscreen' | 'record-region' | 'color-picker';
+export type OverlayMode =
+  | 'capture-region'
+  | 'capture-fullscreen'
+  | 'capture-window'
+  | 'record-region'
+  | 'color-picker';
+
+export interface WindowRectItem {
+  id: string;
+  title: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface OverlayPayload {
   mode: OverlayMode;
@@ -38,6 +53,8 @@ export interface OverlayPayload {
   initialCursorHere?: boolean;
   /** Nếu quay vùng trên virtual desktop gộp (Linux X11), crop offset theo tỷ lệ 0..1 */
   virtualOffset?: { xRatio: number; yRatio: number; wRatio: number; hRatio: number };
+  /** Danh sách khung cửa sổ đang mở trên màn hình này (thứ tự từ trên xuống dưới theo Z-order, tọa độ DIP cục bộ) */
+  windows?: WindowRectItem[];
 }
 
 export interface DisplaySummary {

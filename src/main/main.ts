@@ -27,9 +27,12 @@ import {
   findDisplayAtPoint,
   matchActiveWindowSource,
   matchScreenSourceForDisplay,
+  normalizeWindowRectsForDisplay,
   parseCursorPointOutput,
 } from '../shared/displays';
-import type { ActiveWindowHint } from '../shared/displays';
+import type { ActiveWindowHint, RawDesktopWindow } from '../shared/displays';
+import { formatShortcutLabel } from '../shared/shortcuts';
+import type { ShortcutSettingKey } from '../shared/shortcuts';
 import type { UpdaterState } from '../shared/updater-utils';
 import type {
   CaptureSourceItem,
@@ -40,6 +43,7 @@ import type {
   RecordPayload,
   Rect,
   SnapSettings,
+  WindowRectItem,
 } from '../shared/types';
 
 let settings: SnapSettings = loadSettings();
@@ -55,6 +59,7 @@ let recorderWin: BrowserWindow | null = null;
 let isQuitting = false;
 let refreshTrayMenu: (() => void) | null = null;
 let updater: ReturnType<typeof createSnapPodUpdater> | null = null;
+let failedShortcutKeys: ShortcutSettingKey[] = [];
 
 const preloadPath = () => path.join(__dirname, 'preload.js');
 const rendererFile = (name: string) => path.join(__dirname, '..', 'renderer', name);
@@ -289,6 +294,213 @@ function queryActiveWindowHint(): ActiveWindowHint | null {
   }
 
   return null;
+}
+
+const LINUX_X11_OPEN_WINDOWS_PY = [
+  'import ctypes, json, os, sys',
+  'lib = None',
+  'for name in ("libX11.so.6", "libX11.so"):',
+  '    try:',
+  '        lib = ctypes.CDLL(name)',
+  '        break',
+  '    except OSError:',
+  '        pass',
+  'if lib is None:',
+  '    sys.exit(1)',
+  'class XWindowAttributes(ctypes.Structure):',
+  '    _fields_ = [',
+  '        ("x", ctypes.c_int), ("y", ctypes.c_int),',
+  '        ("width", ctypes.c_int), ("height", ctypes.c_int),',
+  '        ("border_width", ctypes.c_int), ("depth", ctypes.c_int),',
+  '        ("visual", ctypes.c_void_p), ("root", ctypes.c_ulong),',
+  '        ("c_class", ctypes.c_int), ("bit_gravity", ctypes.c_int),',
+  '        ("win_gravity", ctypes.c_int), ("backing_store", ctypes.c_int),',
+  '        ("backing_planes", ctypes.c_ulong), ("backing_pixel", ctypes.c_ulong),',
+  '        ("save_under", ctypes.c_int), ("colormap", ctypes.c_ulong),',
+  '        ("map_installed", ctypes.c_int), ("map_state", ctypes.c_int),',
+  '        ("all_event_masks", ctypes.c_long), ("your_event_mask", ctypes.c_long),',
+  '        ("do_not_propagate_mask", ctypes.c_long), ("override_redirect", ctypes.c_int),',
+  '        ("screen", ctypes.c_void_p),',
+  '    ]',
+  'lib.XOpenDisplay.argtypes = [ctypes.c_char_p]; lib.XOpenDisplay.restype = ctypes.c_void_p',
+  'lib.XCloseDisplay.argtypes = [ctypes.c_void_p]; lib.XCloseDisplay.restype = ctypes.c_int',
+  'lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]; lib.XDefaultRootWindow.restype = ctypes.c_ulong',
+  'lib.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]; lib.XInternAtom.restype = ctypes.c_ulong',
+  'lib.XGetWindowProperty.argtypes = [',
+  '    ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long, ctypes.c_long,',
+  '    ctypes.c_int, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),',
+  '    ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_void_p),',
+  ']',
+  'lib.XGetWindowProperty.restype = ctypes.c_int',
+  'lib.XGetWindowAttributes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(XWindowAttributes)]',
+  'lib.XGetWindowAttributes.restype = ctypes.c_int',
+  'lib.XTranslateCoordinates.argtypes = [',
+  '    ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,',
+  '    ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_ulong),',
+  ']',
+  'lib.XTranslateCoordinates.restype = ctypes.c_int',
+  'lib.XFree.argtypes = [ctypes.c_void_p]',
+  'self_pid = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else -1',
+  'dpy = lib.XOpenDisplay(None)',
+  'if not dpy:',
+  '    sys.exit(1)',
+  'try:',
+  '    root = lib.XDefaultRootWindow(dpy)',
+  '    def get_ulongs(w, name, max_len=256):',
+  '        atom = lib.XInternAtom(dpy, name, 0)',
+  '        t, fmt, n, ba, prop = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_void_p()',
+  '        if lib.XGetWindowProperty(dpy, w, atom, 0, max_len, 0, 0, ctypes.byref(t), ctypes.byref(fmt), ctypes.byref(n), ctypes.byref(ba), ctypes.byref(prop)) != 0 or not prop.value:',
+  '            return []',
+  '        try:',
+  '            if fmt.value == 32:',
+  '                arr = ctypes.cast(prop, ctypes.POINTER(ctypes.c_ulong))',
+  '                return [int(arr[i]) for i in range(n.value)]',
+  '            return []',
+  '        finally:',
+  '            lib.XFree(prop)',
+  '    def get_str(w, name):',
+  '        atom = lib.XInternAtom(dpy, name, 0)',
+  '        t, fmt, n, ba, prop = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_void_p()',
+  '        if lib.XGetWindowProperty(dpy, w, atom, 0, 1024, 0, 0, ctypes.byref(t), ctypes.byref(fmt), ctypes.byref(n), ctypes.byref(ba), ctypes.byref(prop)) != 0 or not prop.value:',
+  '            return ""',
+  '        try:',
+  '            if fmt.value == 8 and n.value > 0:',
+  '                return ctypes.string_at(prop, n.value).decode("utf-8", errors="replace").split("\\x00")[0].strip()',
+  '            return ""',
+  '        finally:',
+  '            lib.XFree(prop)',
+  '    cur_desk = get_ulongs(root, b"_NET_CURRENT_DESKTOP", 1)',
+  '    cur_desk = cur_desk[0] if cur_desk else -1',
+  '    a_hidden = lib.XInternAtom(dpy, b"_NET_WM_STATE_HIDDEN", 0)',
+  '    a_desktop = lib.XInternAtom(dpy, b"_NET_WM_WINDOW_TYPE_DESKTOP", 0)',
+  '    a_dock = lib.XInternAtom(dpy, b"_NET_WM_WINDOW_TYPE_DOCK", 0)',
+  '    wins = get_ulongs(root, b"_NET_CLIENT_LIST_STACKING", 1024)',
+  '    out = []',
+  '    for w in reversed(wins):',
+  '        pids = get_ulongs(w, b"_NET_WM_PID", 1)',
+  '        if self_pid > 0 and pids and pids[0] == self_pid:',
+  '            continue',
+  '        states = set(get_ulongs(w, b"_NET_WM_STATE", 32))',
+  '        if a_hidden in states:',
+  '            continue',
+  '        wtypes = set(get_ulongs(w, b"_NET_WM_WINDOW_TYPE", 16))',
+  '        if a_desktop in wtypes or a_dock in wtypes:',
+  '            continue',
+  '        desk = get_ulongs(w, b"_NET_WM_DESKTOP", 1)',
+  '        if cur_desk >= 0 and desk and desk[0] not in (cur_desk, 0xFFFFFFFF):',
+  '            continue',
+  '        attrs = XWindowAttributes()',
+  '        if lib.XGetWindowAttributes(dpy, w, ctypes.byref(attrs)) == 0 or attrs.map_state != 2:',
+  '            continue',
+  '        rx, ry, child = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong()',
+  '        lib.XTranslateCoordinates(dpy, w, root, 0, 0, ctypes.byref(rx), ctypes.byref(ry), ctypes.byref(child))',
+  '        x, y, ww, hh = rx.value, ry.value, attrs.width, attrs.height',
+  '        fe = get_ulongs(w, b"_NET_FRAME_EXTENTS", 4)',
+  '        if len(fe) == 4:',
+  '            x -= fe[0]; y -= fe[2]; ww += fe[0] + fe[1]; hh += fe[2] + fe[3]',
+  '        gfe = get_ulongs(w, b"_GTK_FRAME_EXTENTS", 4)',
+  '        if len(gfe) == 4 and ww > gfe[0] + gfe[1] + 24 and hh > gfe[2] + gfe[3] + 24:',
+  '            x += gfe[0]; y += gfe[2]; ww -= gfe[0] + gfe[1]; hh -= gfe[2] + gfe[3]',
+  '        title = get_str(w, b"_NET_WM_NAME") or get_str(w, b"WM_NAME")',
+  '        if ww >= 24 and hh >= 24:',
+  '            out.append({"id": str(w), "title": title, "x": x, "y": y, "w": ww, "h": hh})',
+  '    print(json.dumps(out, ensure_ascii=False))',
+  'finally:',
+  '    lib.XCloseDisplay(dpy)',
+].join('\n');
+
+function queryOpenDesktopWindowsPx(): RawDesktopWindow[] {
+  if (isLinuxX11Session()) {
+    if (!x11PythonUnavailable) {
+      try {
+        const out = execFileSync('python3', ['-c', LINUX_X11_OPEN_WINDOWS_PY, String(process.pid)], {
+          encoding: 'utf8',
+          timeout: 600,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        if (out) {
+          const parsed = JSON.parse(out) as RawDesktopWindow[];
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') x11PythonUnavailable = true;
+      }
+    }
+    return [];
+  }
+
+  if (process.platform === 'win32') {
+    try {
+      const ps = [
+        'Add-Type -TypeDefinition @"',
+        'using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;',
+        'public class SnapWinEnum {',
+        '  public struct RECT { public int L, T, R, B; }',
+        '  public delegate bool EnumProc(IntPtr h, IntPtr l);',
+        '  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);',
+        '  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();',
+        '  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);',
+        '  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);',
+        '  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);',
+        '  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);',
+        '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int c);',
+        '  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);',
+        '  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int idx);',
+        '  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int val, int sz);',
+        '  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int sz);',
+        '  public static List<object> List(uint skipPid) {',
+        '    try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch { try { SetProcessDPIAware(); } catch {} }',
+        '    var res = new List<object>();',
+        '    EnumWindows((h, l) => {',
+        '      if (!IsWindowVisible(h) || IsIconic(h)) return true;',
+        '      uint pid; GetWindowThreadProcessId(h, out pid);',
+        '      if (pid == skipPid) return true;',
+        '      int ex = GetWindowLong(h, -20);',
+        '      if ((ex & 0x00000080) != 0) return true;',
+        '      int cloaked = 0; DwmGetWindowAttribute(h, 14, out cloaked, 4);',
+        '      if (cloaked != 0) return true;',
+        '      var sb = new StringBuilder(256); GetWindowText(h, sb, 256);',
+        '      string title = sb.ToString().Trim();',
+        '      if (string.IsNullOrEmpty(title)) return true;',
+        '      RECT r; if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0) { if (!GetWindowRect(h, out r)) return true; }',
+        '      int w = r.R - r.L; int ht = r.B - r.T;',
+        '      if (w >= 24 && ht >= 24) res.Add(new { id = h.ToInt64().ToString(), title = title, x = r.L, y = r.T, w = w, h = ht });',
+        '      return true;',
+        '    }, IntPtr.Zero);',
+        '    return res;',
+        '  }',
+        '}',
+        '"@',
+        `$items = [SnapWinEnum]::List(${process.pid})`,
+        'if ($items.Count -eq 0) { Write-Output "[]" } else { ConvertTo-Json -InputObject $items -Compress }',
+      ].join('\n');
+      const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        encoding: 'utf8',
+        timeout: 2200,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      if (out) {
+        const parsed = JSON.parse(out) as RawDesktopWindow | RawDesktopWindow[];
+        return Array.isArray(parsed) ? parsed : [parsed];
+      }
+    } catch { /* ignore */ }
+  }
+
+  return [];
+}
+
+function openWindowPickerPanel(): void {
+  showToolbarOnCursorDisplay();
+  const w = toolbarWin;
+  if (!w || w.isDestroyed()) return;
+  if (w.webContents.isLoading()) {
+    w.webContents.once('did-finish-load', () => {
+      if (!w.isDestroyed()) w.webContents.send('ui:openWindowList');
+    });
+  } else {
+    w.webContents.send('ui:openWindowList');
+  }
 }
 
 function getCursorDisplay(preferLive = true): Electron.Display {
@@ -572,6 +784,11 @@ async function startOverlay(mode: OverlayMode, delaySec = 0): Promise<void> {
   }
 
   const cursorDisp = getCursorDisplay();
+  let rawOpenWindows: RawDesktopWindow[] = [];
+  if (mode === 'capture-window') {
+    rawOpenWindows = queryOpenDesktopWindowsPx();
+  }
+
   let frames: CapturedDisplayFrame[];
   try {
     frames = await captureDisplaysSnapshot();
@@ -580,6 +797,22 @@ async function startOverlay(mode: OverlayMode, delaySec = 0): Promise<void> {
     if (wasVisible && toolbarWin && !toolbarWin.isDestroyed()) toolbarWin.show();
     notify('SnapPod lỗi', e instanceof Error ? e.message : String(e));
     return;
+  }
+
+  const windowsByDisplayId = new Map<number, WindowRectItem[]>();
+  if (mode === 'capture-window') {
+    let totalFound = 0;
+    for (const frame of frames) {
+      const list = normalizeWindowRectsForDisplay(rawOpenWindows, frame.display);
+      windowsByDisplayId.set(frame.display.id, list);
+      totalFound += list.length;
+    }
+    if (totalFound === 0) {
+      // Fallback sạch khi HĐH không trả khung cửa sổ (vd Wayland/macOS chưa cấp quyền hoặc không có cửa sổ mở)
+      overlayRestoreToolbar = false;
+      openWindowPickerPanel();
+      return;
+    }
   }
 
   const isLinux = process.platform === 'linux';
@@ -641,6 +874,7 @@ async function startOverlay(mode: OverlayMode, delaySec = 0): Promise<void> {
       sourceId: frame.sourceId,
       initialCursorHere: isCursorMonitor,
       virtualOffset: frame.virtualOffset,
+      windows: mode === 'capture-window' ? (windowsByDisplayId.get(display.id) || []) : undefined,
     };
 
     void win.loadFile(rendererFile('overlay.html'));
@@ -786,33 +1020,50 @@ function handleCapturedImage(
   }
 }
 
-function registerShortcuts(): void {
+async function startWindowCapture(delaySec = 0): Promise<void> {
+  await startOverlay('capture-window', delaySec);
+}
+
+function registerShortcuts(): ShortcutSettingKey[] {
   globalShortcut.unregisterAll();
-  const bind = (acc: string, fn: () => void) => {
-    if (!acc) return;
-    try { globalShortcut.register(acc, fn); } catch { /* phím bị app khác giữ */ }
+  const failed: ShortcutSettingKey[] = [];
+  const bind = (key: ShortcutSettingKey, acc: string, fn: () => void) => {
+    const trimmed = (acc || '').trim();
+    if (!trimmed) return;
+    try {
+      const ok = globalShortcut.register(trimmed, fn);
+      if (!ok) failed.push(key);
+    } catch {
+      failed.push(key);
+    }
   };
-  bind(settings.shortcutRegion, () => void startOverlay('capture-region', 0));
-  bind(settings.shortcutFull, () => void captureFullscreen(0));
-  bind(settings.shortcutRecord, () => openRecorderWindow(null));
-  bind(settings.shortcutColor, () => void startOverlay('color-picker', 0));
+  bind('shortcutRegion', settings.shortcutRegion, () => void startOverlay('capture-region', 0));
+  bind('shortcutFull', settings.shortcutFull, () => void captureFullscreen(0));
+  bind('shortcutWindow', settings.shortcutWindow, () => void startWindowCapture(0));
+  bind('shortcutRecord', settings.shortcutRecord, () => openRecorderWindow(null));
+  bind('shortcutColor', settings.shortcutColor, () => void startOverlay('color-picker', 0));
+  failedShortcutKeys = failed;
+  return failed;
 }
 
 function buildTray(): void {
   const icon = nativeImage.createFromPath(assetFile('tray.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createFromPath(assetFile('icon.png')).resize({ width: 22, height: 22 }) : icon);
   tray.setToolTip('SnapPod — Chụp & Quay màn hình (MIT)');
+  const isMac = process.platform === 'darwin';
+  const scTag = (acc: string) => (acc.trim() ? ` (${formatShortcutLabel(acc, isMac)})` : '');
   const refreshMenu = () => {
     const menu = Menu.buildFromTemplate([
       { label: 'Hiện thanh công cụ SnapPod', click: () => showToolbarOnCursorDisplay() },
       { type: 'separator' },
-      { label: `Chụp vùng chọn (${settings.shortcutRegion})`, click: () => void startOverlay('capture-region', 0) },
-      { label: `Chụp toàn màn hình (${settings.shortcutFull})`, click: () => void captureFullscreen(0, undefined, true) },
-      { label: 'Chụp cửa sổ đang mở', click: () => void captureActiveWindow() },
+      { label: `Chụp vùng chọn${scTag(settings.shortcutRegion)}`, click: () => void startOverlay('capture-region', 0) },
+      { label: `Chụp toàn màn hình${scTag(settings.shortcutFull)}`, click: () => void captureFullscreen(0, undefined, true) },
+      { label: `Chụp cửa sổ${scTag(settings.shortcutWindow)}`, click: () => void startWindowCapture(0) },
+      { label: 'Chọn cửa sổ từ danh sách…', click: () => openWindowPickerPanel() },
       { label: `Chụp hẹn giờ (${settings.countdownSeconds}s)`, click: () => void startOverlay('capture-region', settings.countdownSeconds) },
-      { label: `Hút màu màn hình (${settings.shortcutColor})`, click: () => void startOverlay('color-picker', 0) },
+      { label: `Hút màu màn hình${scTag(settings.shortcutColor)}`, click: () => void startOverlay('color-picker', 0) },
       { type: 'separator' },
-      { label: `Quay video màn hình (${settings.shortcutRecord})`, click: () => openRecorderWindow(null) },
+      { label: `Quay video màn hình${scTag(settings.shortcutRecord)}`, click: () => openRecorderWindow(null) },
       { label: 'Quay video vùng chọn…', click: () => void startOverlay('record-region', 0) },
       { type: 'separator' },
       { label: 'Mở thư mục lưu ảnh/video', click: () => { fs.mkdirSync(settings.saveDir, { recursive: true }); void shell.openPath(settings.saveDir); } },
@@ -879,8 +1130,10 @@ function registerIpc(): void {
     }
     saveSettings(settings);
     registerShortcuts();
+    refreshTrayMenu?.();
     return settings;
   });
+  ipcMain.handle('settings:failedShortcuts', () => [...failedShortcutKeys]);
   ipcMain.handle('settings:pickDir', async () => {
     const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'], defaultPath: settings.saveDir });
     if (r.canceled || !r.filePaths[0]) return null;
@@ -894,6 +1147,7 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('capture:region', (_ev, delaySec = 0) => startOverlay('capture-region', Number(delaySec) || 0));
+  ipcMain.handle('capture:window', (_ev, delaySec = 0) => startWindowCapture(Number(delaySec) || 0));
   ipcMain.handle('capture:fullscreen', (_ev, arg?: number | { delaySec?: number; displayId?: number; interactive?: boolean }) => {
     if (typeof arg === 'number') return captureFullscreen(arg);
     return captureFullscreen(Number(arg?.delaySec) || 0, arg?.displayId, Boolean(arg?.interactive));
@@ -966,6 +1220,29 @@ function registerIpc(): void {
       `Vùng chọn (${sz.width}×${sz.height})`,
       targetDisp,
     );
+  });
+  ipcMain.handle(
+    'overlay:windowDone',
+    (_ev, arg: { rect: Rect; croppedDataUrl: string; title?: string; displayId?: number }) => {
+      closeAllOverlays(true);
+      const targetDisp =
+        (typeof arg.displayId === 'number' ? screen.getAllDisplays().find((d) => d.id === arg.displayId) : undefined) ||
+        getCursorDisplay();
+      const img = nativeImage.createFromDataURL(arg.croppedDataUrl);
+      const sz = img.getSize();
+      const cleanTitle = (arg.title || '').trim();
+      handleCapturedImage(
+        arg.croppedDataUrl,
+        sz.width || arg.rect.w,
+        sz.height || arg.rect.h,
+        cleanTitle ? `Cửa sổ: ${cleanTitle}` : `Cửa sổ (${sz.width}×${sz.height})`,
+        targetDisp,
+      );
+    },
+  );
+  ipcMain.handle('overlay:openWindowList', () => {
+    closeAllOverlays(false);
+    openWindowPickerPanel();
   });
   ipcMain.handle(
     'overlay:recordRegionDone',

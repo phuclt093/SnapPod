@@ -6,6 +6,7 @@ export const api = {
   // Cài đặt
   getSettings: (): Promise<SnapSettings> => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch: Partial<SnapSettings>): Promise<SnapSettings> => ipcRenderer.invoke('settings:save', patch),
+  getFailedShortcuts: (): Promise<string[]> => ipcRenderer.invoke('settings:failedShortcuts'),
   pickSaveDir: (): Promise<string | null> => ipcRenderer.invoke('settings:pickDir'),
   openSaveDir: (): Promise<void> => ipcRenderer.invoke('settings:openDir'),
 
@@ -13,6 +14,7 @@ export const api = {
   captureRegion: (delaySec = 0): Promise<void> => ipcRenderer.invoke('capture:region', delaySec),
   captureFullscreen: (delaySec = 0, displayId?: number, interactive = false): Promise<void> =>
     ipcRenderer.invoke('capture:fullscreen', { delaySec, displayId, interactive }),
+  captureWindow: (delaySec = 0): Promise<void> => ipcRenderer.invoke('capture:window', delaySec),
   getDisplays: (): Promise<DisplaySummary[]> => ipcRenderer.invoke('capture:displays'),
   captureActiveWindow: (): Promise<void> => ipcRenderer.invoke('capture:activeWindow'),
   captureWindowList: (): Promise<CaptureSourceItem[]> => ipcRenderer.invoke('capture:sources'),
@@ -31,6 +33,10 @@ export const api = {
   focusOverlay: (): Promise<void> => ipcRenderer.invoke('overlay:focusSelf'),
   finishOverlayRegion: (rect: Rect, croppedDataUrl: string, displayId?: number): Promise<void> =>
     ipcRenderer.invoke('overlay:regionDone', { rect, croppedDataUrl, displayId }),
+  finishOverlayWindow: (rect: Rect, croppedDataUrl: string, title: string, displayId?: number): Promise<void> =>
+    ipcRenderer.invoke('overlay:windowDone', { rect, croppedDataUrl, title, displayId }),
+  openWindowListFromOverlay: (): Promise<void> =>
+    ipcRenderer.invoke('overlay:openWindowList'),
   finishOverlayRecordRegion: (
     rect: Rect,
     sourceId: string,
@@ -92,6 +98,10 @@ export const api = {
   onOpenSettings: (fn: () => void) => {
     ipcRenderer.removeAllListeners('ui:openSettings');
     ipcRenderer.on('ui:openSettings', () => fn());
+  },
+  onOpenWindowList: (fn: () => void) => {
+    ipcRenderer.removeAllListeners('ui:openWindowList');
+    ipcRenderer.on('ui:openWindowList', () => fn());
   },
 };
 

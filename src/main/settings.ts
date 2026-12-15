@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { DEFAULT_SHORTCUTS, sanitizeShortcut } from '../shared/shortcuts';
 import type { SnapSettings } from '../shared/types';
 
 export function configDir(): string {
@@ -32,10 +33,11 @@ export function defaultSettings(): SnapSettings {
     countdownSeconds: 3,
     recordFps: 30,
     recordMic: true,
-    shortcutRegion: 'CommandOrControl+Shift+S',
-    shortcutFull: 'CommandOrControl+Shift+F',
-    shortcutRecord: 'CommandOrControl+Shift+R',
-    shortcutColor: 'CommandOrControl+Shift+K',
+    shortcutRegion: DEFAULT_SHORTCUTS.shortcutRegion,
+    shortcutFull: DEFAULT_SHORTCUTS.shortcutFull,
+    shortcutWindow: DEFAULT_SHORTCUTS.shortcutWindow,
+    shortcutRecord: DEFAULT_SHORTCUTS.shortcutRecord,
+    shortcutColor: DEFAULT_SHORTCUTS.shortcutColor,
   };
 }
 
@@ -51,6 +53,11 @@ export function loadSettings(file = configPath()): SnapSettings {
       jpegQuality: Math.max(40, Math.min(100, Number(raw.jpegQuality) || def.jpegQuality)),
       countdownSeconds: Math.max(0, Math.min(15, Number(raw.countdownSeconds ?? def.countdownSeconds))),
       recordFps: [15, 24, 30, 60].includes(Number(raw.recordFps)) ? Number(raw.recordFps) : def.recordFps,
+      shortcutRegion: sanitizeShortcut(raw.shortcutRegion, def.shortcutRegion),
+      shortcutFull: sanitizeShortcut(raw.shortcutFull, def.shortcutFull),
+      shortcutWindow: sanitizeShortcut(raw.shortcutWindow, def.shortcutWindow),
+      shortcutRecord: sanitizeShortcut(raw.shortcutRecord, def.shortcutRecord),
+      shortcutColor: sanitizeShortcut(raw.shortcutColor, def.shortcutColor),
     };
   } catch {
     return def;

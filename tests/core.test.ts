@@ -18,10 +18,18 @@ import {
   computeVirtualCropRect,
   findDisplayAtPhysicalPoint,
   findDisplayAtPoint,
+  findWindowAtPoint,
   matchActiveWindowSource,
   matchScreenSourceForDisplay,
+  normalizeWindowRectsForDisplay,
   parseCursorPointOutput,
 } from '../src/shared/displays';
+import {
+  DEFAULT_SHORTCUTS,
+  formatShortcutLabel,
+  keyEventToAccelerator,
+  sanitizeShortcut,
+} from '../src/shared/shortcuts';
 import { defaultSettings, loadSettings, saveSettings } from '../src/main/settings';
 import { compareVersions, selectSnapPodAsset } from '../src/shared/updater-utils';
 import type { Annotation } from '../src/shared/types';
@@ -62,13 +70,23 @@ test('settings: lưu và đọc cấu hình SnapPod', () => {
     const def = loadSettings(file);
     assert.equal(def.imageFormat, 'png');
     assert.equal(def.autoCopyAfterCapture, true);
+    assert.equal(def.shortcutWindow, DEFAULT_SHORTCUTS.shortcutWindow);
 
-    const custom = { ...defaultSettings(), imageFormat: 'jpeg' as const, countdownSeconds: 5, recordMic: false };
+    const custom = {
+      ...defaultSettings(),
+      imageFormat: 'jpeg' as const,
+      countdownSeconds: 5,
+      recordMic: false,
+      shortcutWindow: 'Alt+W',
+      shortcutColor: '',
+    };
     saveSettings(custom, file);
     const loaded = loadSettings(file);
     assert.equal(loaded.imageFormat, 'jpeg');
     assert.equal(loaded.countdownSeconds, 5);
     assert.equal(loaded.recordMic, false);
+    assert.equal(loaded.shortcutWindow, 'Alt+W');
+    assert.equal(loaded.shortcutColor, '');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -183,4 +201,56 @@ test('matchActiveWindowSource: ưu tiên khớp nativeId (X11/HWND), fallback ti
   assert.equal(matchActiveWindowSource(sources, { title: 'CodePod IDE' })?.id, 'window:99999:0');
   assert.equal(matchActiveWindowSource(sources, null)?.id, 'window:46137348:0');
   assert.equal(matchActiveWindowSource([{ id: 'window:1:0', name: 'SnapPod' }], null), null);
+});
+
+test('shortcuts: chuyển đổi phím tắt toàn cục & hiển thị gọn', () => {
+  assert.equal(
+    keyEventToAccelerator({ key: 'W', code: 'KeyW', ctrlKey: true, altKey: false, shiftKey: true, metaKey: false }),
+    'CommandOrControl+Shift+W',
+  );
+  assert.equal(
+    keyEventToAccelerator({ key: 'F9', code: 'F9', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }),
+    'F9',
+  );
+  assert.equal(
+    keyEventToAccelerator({ key: 'PrintScreen', code: 'PrintScreen', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }),
+    'PrintScreen',
+  );
+  // Phím bổ trợ đơn hoặc chữ cái không có modifier phải bị từ chối
+  assert.equal(
+    keyEventToAccelerator({ key: 'Control', code: 'ControlLeft', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false }),
+    null,
+  );
+  assert.equal(
+    keyEventToAccelerator({ key: 'a', code: 'KeyA', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }),
+    null,
+  );
+  assert.equal(formatShortcutLabel('CommandOrControl+Shift+W', false), 'Ctrl+Shift+W');
+  assert.equal(formatShortcutLabel('CommandOrControl+Shift+W', true), '⌘+Shift+W');
+  assert.equal(formatShortcutLabel(''), 'Chưa gán');
+  assert.equal(sanitizeShortcut('', 'CommandOrControl+Shift+W'), '');
+  assert.equal(sanitizeShortcut('Alt+W', 'CommandOrControl+Shift+W'), 'Alt+W');
+  assert.equal(sanitizeShortcut(undefined, 'CommandOrControl+Shift+W'), 'CommandOrControl+Shift+W');
+});
+
+test('displays: normalizeWindowRectsForDisplay & findWindowAtPoint chọn đúng cửa sổ theo Z-order trên đa màn hình', () => {
+  const rightDisplay = { id: 1, label: 'HDMI-1', bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 };
+  const rawWindows = [
+    { id: 1, title: 'SnapPod', x: 2000, y: 20, w: 656, h: 76 },
+    { id: 2, title: 'Telegram', x: 2300, y: 100, w: 800, h: 600 },
+    { id: 3, title: 'CodePod IDE', x: 1920, y: 0, w: 1920, h: 1040 },
+    { id: 4, title: 'Claude (Left Monitor)', x: 0, y: 0, w: 1920, h: 1080 },
+  ];
+
+  const mapped = normalizeWindowRectsForDisplay(rawWindows, rightDisplay);
+  assert.equal(mapped.length, 2);
+  assert.equal(mapped[0].title, 'Telegram');
+  assert.deepEqual({ x: mapped[0].x, y: mapped[0].y, w: mapped[0].w, h: mapped[0].h }, { x: 380, y: 100, w: 800, h: 600 });
+  assert.equal(mapped[1].title, 'CodePod IDE');
+
+  // Điểm nằm trong vùng giao nhau phải ưu tiên cửa sổ nằm trên cùng (Telegram)
+  assert.equal(findWindowAtPoint(mapped, 500, 200)?.title, 'Telegram');
+  // Điểm nằm ngoài Telegram phải chọn cửa sổ phía dưới (CodePod IDE)
+  assert.equal(findWindowAtPoint(mapped, 100, 200)?.title, 'CodePod IDE');
+  assert.equal(findWindowAtPoint(mapped, 100, 1070), null);
 });

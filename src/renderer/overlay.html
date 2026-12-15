@@ -13,7 +13,7 @@
       user-select: none;
       font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     }
-    body.mode-fullscreen { cursor: pointer; }
+    body.mode-fullscreen, body.mode-window { cursor: pointer; }
     canvas { display: block; width: 100vw; height: 100vh; }
     .banner {
       position: fixed;
@@ -52,15 +52,36 @@
       padding: 2px 8px;
       border-radius: 999px;
     }
+    .banner-btn {
+      pointer-events: auto;
+      margin-left: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(2, 132, 199, 0.35);
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .12s ease, border-color .12s ease;
+    }
+    .banner-btn:hover {
+      background: #e0f2fe;
+      border-color: #0284c7;
+    }
     .dim-badge {
       position: fixed;
       display: none;
       pointer-events: none;
+      max-width: 460px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       background: rgba(255, 255, 255, 0.96);
       color: #0369a1;
       border: 1px solid #0284c7;
       border-radius: 7px;
-      padding: 3px 9px;
+      padding: 4px 10px;
       font-size: 12px;
       font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -98,6 +119,7 @@
   <div id="banner" class="banner">
     <span id="banner-screen" class="banner-pill" style="display:none"></span>
     <span id="banner-text">Kéo chuột chọn vùng · Esc hoặc chuột phải để hủy</span>
+    <button id="banner-winlist" class="banner-btn" style="display:none" title="Mở danh sách toàn bộ cửa sổ đang mở (kể cả cửa sổ đang bị che)">Danh sách cửa sổ (Tab)</button>
   </div>
   <div id="dim" class="dim-badge"></div>
   <div id="loupe" class="loupe">

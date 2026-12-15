@@ -1,5 +1,6 @@
 import { clampRect, normalizeRect, rgbToHex } from '../shared/annotations';
-import type { OverlayPayload } from '../shared/types';
+import { findWindowAtPoint } from '../shared/displays';
+import type { OverlayPayload, WindowRectItem } from '../shared/types';
 
 declare global {
   interface Window {
@@ -12,6 +13,7 @@ const ctx = cv.getContext('2d')!;
 const bannerEl = document.getElementById('banner') as HTMLDivElement;
 const bannerScreen = document.getElementById('banner-screen') as HTMLSpanElement;
 const bannerText = document.getElementById('banner-text') as HTMLSpanElement;
+const bannerWinListBtn = document.getElementById('banner-winlist') as HTMLButtonElement;
 const dim = document.getElementById('dim') as HTMLDivElement;
 const loupe = document.getElementById('loupe') as HTMLDivElement;
 const loupeCv = document.getElementById('loupe-cv') as HTMLCanvasElement;
@@ -29,10 +31,33 @@ let dragging = false;
 let pointerInside = false;
 let hoverX = -1;
 let hoverY = -1;
+let hoveredWindow: WindowRectItem | null = null;
 let x0 = 0;
 let y0 = 0;
 let x1 = 0;
 let y1 = 0;
+
+function truncateLabel(text: string, maxLen = 40): string {
+  const clean = (text || '').trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, maxLen - 1)}…`;
+}
+
+function captureWindowRect(winItem: WindowRectItem): void {
+  if (!payload || !bgImg) return;
+  const sx = srcCanvas.width / window.innerWidth;
+  const sy = srcCanvas.height / window.innerHeight;
+  const phys = clampRect(
+    { x: winItem.x * sx, y: winItem.y * sy, w: winItem.w * sx, h: winItem.h * sy },
+    srcCanvas.width,
+    srcCanvas.height,
+  );
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, phys.w);
+  out.height = Math.max(1, phys.h);
+  out.getContext('2d')!.drawImage(srcCanvas, phys.x, phys.y, phys.w, phys.h, 0, 0, out.width, out.height);
+  void window.snappod.finishOverlayWindow(phys, out.toDataURL('image/png'), winItem.title, payload.displayId);
+}
 
 function draw() {
   if (!bgImg) return;
@@ -66,6 +91,53 @@ function draw() {
       bannerEl.classList.remove('active-screen');
       bannerEl.classList.add('inactive');
       bannerText.textContent = 'Di con trỏ chuột sang màn hình này để chọn chụp toàn màn hình';
+    }
+    return;
+  }
+
+  if (payload?.mode === 'capture-window') {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.44)';
+    ctx.fillRect(0, 0, w, h);
+
+    if (pointerInside) {
+      if (hoverX >= 0 && hoverY >= 0) {
+        hoveredWindow = findWindowAtPoint(payload.windows, hoverX, hoverY);
+      } else if (payload.windows?.length) {
+        hoveredWindow = payload.windows[0];
+      } else {
+        hoveredWindow = null;
+      }
+      bannerEl.classList.add('active-screen');
+      bannerEl.classList.remove('inactive');
+    } else {
+      hoveredWindow = null;
+      bannerEl.classList.remove('active-screen');
+      bannerEl.classList.add('inactive');
+    }
+
+    if (hoveredWindow) {
+      const r = hoveredWindow;
+      const sx = srcCanvas.width / w;
+      const sy = srcCanvas.height / h;
+      ctx.drawImage(bgImg, r.x * sx, r.y * sy, r.w * sx, r.h * sy, r.x, r.y, r.w, r.h);
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(r.x + 2, r.y + 2, Math.max(1, r.w - 4), Math.max(1, r.h - 4));
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(r.x + 2, r.y + 2, Math.max(1, r.w - 4), Math.max(1, r.h - 4));
+
+      const pw = Math.round(r.w * sx);
+      const ph = Math.round(r.h * sy);
+      dim.style.display = 'block';
+      dim.textContent = `${truncateLabel(r.title)} · ${pw} × ${ph} px`;
+      const badgeX = Math.min(w - 280, Math.max(10, r.x + 10));
+      const badgeY = r.y > 42 ? r.y - 34 : r.y + 12;
+      dim.style.left = `${badgeX}px`;
+      dim.style.top = `${badgeY}px`;
+    } else {
+      dim.style.display = 'none';
     }
     return;
   }
@@ -149,7 +221,10 @@ function updateColorLoupe(mx: number, my: number): { hex: string; rgb: string } 
 window.snappod.onOverlayInit((p) => {
   payload = p;
   pointerInside = Boolean(p.initialCursorHere);
+  hoveredWindow = null;
   document.body.classList.toggle('mode-fullscreen', p.mode === 'capture-fullscreen');
+  document.body.classList.toggle('mode-window', p.mode === 'capture-window');
+  bannerWinListBtn.style.display = p.mode === 'capture-window' ? 'inline-flex' : 'none';
 
   if (p.displayCount > 1) {
     bannerScreen.textContent = p.displayName;
@@ -164,6 +239,8 @@ window.snappod.onOverlayInit((p) => {
     bannerText.textContent = pointerInside
       ? 'Bấm chuột trái (hoặc Enter) để CHỤP TOÀN MÀN HÌNH này · Esc hủy'
       : 'Di con trỏ chuột sang màn hình này để chọn chụp toàn màn hình';
+  } else if (p.mode === 'capture-window') {
+    bannerText.textContent = 'Di chuột chọn cửa sổ đang mở · Bấm chuột trái để chụp · Esc hủy';
   } else if (p.mode === 'record-region') {
     bannerText.textContent = 'Kéo chuột khoanh vùng cần QUAY VIDEO · Esc hoặc chuột phải để hủy';
   } else {
@@ -211,6 +288,13 @@ cv.addEventListener('mousedown', (e) => {
   if (e.button !== 0 || !payload || !bgImg) return;
   if (payload.mode === 'capture-fullscreen') {
     void window.snappod.finishOverlayFullscreen(payload.dataUrl, payload.displayId, payload.displayName);
+    return;
+  }
+  if (payload.mode === 'capture-window') {
+    const target = findWindowAtPoint(payload.windows, e.clientX, e.clientY) || hoveredWindow;
+    if (target) {
+      captureWindowRect(target);
+    }
     return;
   }
   if (payload.mode === 'color-picker') {
@@ -282,9 +366,23 @@ cv.addEventListener('mouseup', (e) => {
   void window.snappod.finishOverlayRegion(phys, out.toDataURL('image/png'), payload.displayId);
 });
 
+bannerWinListBtn.addEventListener('mousedown', (e) => {
+  e.stopPropagation();
+});
+bannerWinListBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  void window.snappod.openWindowListFromOverlay();
+});
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     void window.snappod.cancelOverlay();
+  } else if (e.key === 'Tab' && payload?.mode === 'capture-window') {
+    e.preventDefault();
+    void window.snappod.openWindowListFromOverlay();
+  } else if ((e.key === 'Enter' || e.key === ' ') && payload?.mode === 'capture-window' && hoveredWindow) {
+    e.preventDefault();
+    captureWindowRect(hoveredWindow);
   } else if ((e.key === 'Enter' || e.key === ' ') && payload?.mode === 'capture-fullscreen') {
     e.preventDefault();
     void window.snappod.confirmActiveOverlayFullscreen();
