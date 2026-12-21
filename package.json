@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test dist/tests/core.test.js",
+    "test": "npm run build && node --test dist/tests/core.test.js",
     "start": "npm run build && electron .",
     "dist:linux": "npm run build && electron-builder --config electron-builder.json --linux --publish never",
     "dist:win": "npm run build && electron-builder --config electron-builder.json --win --publish never",

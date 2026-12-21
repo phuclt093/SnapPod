@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { VideoFile } from './video-file';
 import * as path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import {
@@ -1320,11 +1321,26 @@ function registerIpc(): void {
 
   ipcMain.handle('recorder:open', () => openRecorderWindow(null));
   ipcMain.handle('recorder:pickRegion', () => startOverlay('record-region', 0));
-  ipcMain.handle('recorder:save', async (_ev, arg: { buf: Buffer; mimeType: string }) => {
-    fs.mkdirSync(settings.saveDir, { recursive: true });
-    const ext = /mp4/i.test(arg.mimeType) ? 'mp4' : 'webm';
-    const rawPath = path.join(settings.saveDir, timestampName('SnapPod-Video', ext));
-    fs.writeFileSync(rawPath, Buffer.from(arg.buf));
+  // One recording per renderer. Keep partial files in the save folder on interruption.
+  const recordings = new WeakMap<Electron.WebContents, VideoFile>();
+  ipcMain.handle('recorder:append', async ({ sender }, buf: ArrayBuffer, mime: string) => {
+    if (sender !== recorderWin?.webContents) throw new Error('Sai cửa sổ ghi hình');
+    let file = recordings.get(sender);
+    if (!file) {
+      await fs.promises.mkdir(settings.saveDir, { recursive: true });
+      const ext = /mp4/i.test(mime) ? 'mp4' : 'webm';
+      const name = timestampName('SnapPod-Video', Date.now() + '.' + ext);
+      file = new VideoFile(path.join(settings.saveDir, name));
+      recordings.set(sender, file);
+    }
+    await file.append(buf);
+  });
+  ipcMain.handle('recorder:finish', async ({ sender }, failed: boolean) => {
+    const file = recordings.get(sender);
+    recordings.delete(sender);
+    if (failed) return;
+    if (!file) throw new Error('Không có dữ liệu video');
+    const rawPath = await file.finish();
     const result = await tryRemuxToMp4(rawPath);
     notify('SnapPod — Đã lưu video', `File: ${path.basename(result.filePath)}`);
     return result;

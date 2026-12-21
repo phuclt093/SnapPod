@@ -254,3 +254,21 @@ test('displays: normalizeWindowRectsForDisplay & findWindowAtPoint chọn đúng
   assert.equal(findWindowAtPoint(mapped, 100, 200)?.title, 'CodePod IDE');
   assert.equal(findWindowAtPoint(mapped, 100, 1070), null);
 });
+
+import { VideoFile } from '../src/main/video-file';
+
+test('recorder: ghi theo thứ tự, giữ tệp tạm và chỉ đổi tên khi hoàn tất', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'snappod-video-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const dest = path.join(dir, 'capture.webm');
+  const video = new VideoFile(dest);
+  await assert.rejects(video.finish());
+  await video.append(Uint8Array.of(1, 2).buffer);
+  assert.equal(fs.existsSync(dest), false);
+  assert.deepEqual(fs.readFileSync(dest + '.part'), Buffer.from([1, 2]));
+  await assert.rejects(new VideoFile(dest).append(Uint8Array.of(9).buffer));
+  await video.append(Uint8Array.of(3, 4).buffer);
+  assert.equal(await video.finish(), dest);
+  assert.deepEqual(fs.readFileSync(dest), Buffer.from([1, 2, 3, 4]));
+  assert.equal(fs.existsSync(dest + '.part'), false);
+});

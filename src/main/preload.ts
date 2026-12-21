@@ -69,8 +69,11 @@ export const api = {
     ipcRenderer.removeAllListeners('recorder:init');
     ipcRenderer.on('recorder:init', (_ev, payload: RecordPayload | null) => fn(payload));
   },
-  saveVideoBuffer: (buf: ArrayBuffer, mimeType: string): Promise<{ filePath: string; convertedMp4: boolean }> =>
-    ipcRenderer.invoke('recorder:save', { buf: Buffer.from(buf), mimeType }),
+  appendVideo: (buf: ArrayBuffer, mime: string): Promise<void> =>
+    ipcRenderer.invoke('recorder:append', buf, mime),
+  finishVideo: (): Promise<{ filePath: string; convertedMp4: boolean }> =>
+    ipcRenderer.invoke('recorder:finish', false),
+  abortVideo: (): Promise<void> => ipcRenderer.invoke('recorder:finish', true),
   revealFile: (filePath: string): Promise<void> => ipcRenderer.invoke('shell:reveal', filePath),
   openFile: (filePath: string): Promise<void> => ipcRenderer.invoke('shell:open', filePath),
 

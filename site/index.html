@@ -35,8 +35,8 @@
     <section class="hero">
       <div>
         <p class="kicker"><span class="kicker-dot"></span>Chụp · Ghi chú · Quay · Hút màu</p>
-        <h1>Chụp màn hình, khoanh chỗ cần nói, gửi ngay</h1>
-        <p class="sub">Dùng khi hướng dẫn đồng nghiệp, báo lỗi hay gửi khách hàng: chụp vùng, chụp toàn màn theo con trỏ trên nhiều màn hình, vẽ mũi tên, đánh số bước, làm mờ thông tin nhạy cảm hoặc quay video. Nhẹ, sáng rõ và chạy hoàn toàn trên máy bạn.</p>
+        <h1>Chụp màn hình.<br><em>Chỉ rõ từng bước.</em></h1>
+        <p class="sub">Chọn một vùng, thêm mũi tên, đánh số hoặc làm mờ chi tiết. Quay lại thao tác khi một bức ảnh chưa đủ.</p>
         <div class="row">
           <a class="btn js-dl" href="download.html">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -65,13 +65,13 @@
       </div>
 
       <aside class="preview-stage" aria-label="Minh họa giao diện SnapPod">
-        <div class="mock-toolbar">
+        <div class="mock-toolbar" role="group" aria-label="Thử các chế độ chụp">
           <span class="mock-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="mock-pill active">Vùng chọn</span>
-          <span class="mock-pill">Toàn màn</span>
-          <span class="mock-pill">Cửa sổ</span>
-          <span class="mock-pill rec"><span class="mock-dot"></span>Quay</span>
-          <span class="mock-pill">Hút màu</span>
+          <button type="button" class="mock-pill active">Vùng chọn</button>
+          <button type="button" class="mock-pill">Toàn màn</button>
+          <button type="button" class="mock-pill">Cửa sổ</button>
+          <button type="button" class="mock-pill rec"><span class="mock-dot"></span>Quay</button>
+          <button type="button" class="mock-pill">Hút màu</button>
         </div>
 
         <div class="mock-canvas">
@@ -242,9 +242,26 @@
     (function () {
       var win = 'https://github.com/phuclt093/SnapPod/releases/download/v1.0.4/SnapPod-Setup-1.0.4.exe';
       var lin = 'https://github.com/phuclt093/SnapPod/releases/download/v1.0.4/snappod_1.0.4_amd64.deb';
-      var file = /Win/i.test(navigator.userAgent || '') ? win : lin;
+      var file = /Windows NT/.test(navigator.userAgent) ? win : /Linux x86_64/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? lin : 'download.html';
       document.querySelectorAll('.js-dl').forEach(function (a) { a.href = file; });
     })();
+  </script>
+  <script>
+    const modes = document.querySelectorAll('.mock-pill');
+    const preview = document.querySelector('.mock-canvas');
+    const tag = preview.querySelector('.mock-size-tag');
+    tag.setAttribute('aria-live', 'polite');
+    modes.forEach((button,index) => {
+      button.setAttribute('aria-pressed', String(index === 0));
+      button.onclick = () => {
+        modes.forEach(b => {
+          b.classList.toggle('active', b === button);
+          b.setAttribute('aria-pressed', String(b === button));
+        });
+        preview.dataset.mode = String(index);
+        tag.textContent = ['1280 × 720 px','1920 × 1080 px','Cửa sổ ứng dụng','● REC  00:12','#0369A1'][index];
+      };
+    });
   </script>
 </body>
 </html>

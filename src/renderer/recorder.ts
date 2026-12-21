@@ -30,7 +30,7 @@ let selectedSourceId = '';
 let regionPayload: RecordPayload | null = null;
 
 let recorder: MediaRecorder | null = null;
-let chunks: BlobPart[] = [];
+let busy = false;
 let activeStreams: MediaStream[] = [];
 let cropTimer: number | undefined;
 let clockTimer: number | undefined;
@@ -92,6 +92,8 @@ async function startRecording() {
     return;
   }
 
+  if (busy) return;
+  busy = true;
   const fps = Number(selFps.value) || 30;
   try {
     const videoStream = await (navigator.mediaDevices as any).getUserMedia({
@@ -152,10 +154,34 @@ async function startRecording() {
 
     const combined = new MediaStream(tracks);
     const mimeType = pickBestMimeType();
-    chunks = [];
-    recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 3_500_000 });
-    recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
-    recorder.onstop = () => { void finishSave(mimeType); };
+    const session = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 3_500_000 });
+    recorder = session;
+    let writes = Promise.resolve();
+    let failure: Error | undefined;
+    let queued = 0;
+    session.ondataavailable = ({ data }) => {
+      if (!data.size || failure) return;
+      queued += data.size;
+      if (queued > 32 * 1024 * 1024) {
+        failure = new Error('Ổ đĩa ghi quá chậm. Dữ liệu đã ghi nằm trong tệp .part.');
+        if (session.state !== 'inactive') session.stop();
+        return;
+      }
+      writes = writes.then(async () => {
+        if (!failure) await window.snappod.appendVideo(await data.arrayBuffer(), mimeType);
+      }).catch((err) => {
+        failure = new Error(String(err));
+        if (session.state !== 'inactive') session.stop();
+      }).finally(() => { queued -= data.size; });
+    };
+    session.onstop = async () => {
+      recorder = null;
+      cleanupStreams();
+      recInfo.textContent = 'Đang lưu & đóng gói video…';
+      await writes;
+      await finishSave(failure);
+      busy = false;
+    };
     recorder.start(500);
 
     paused = false;
@@ -182,6 +208,7 @@ async function startRecording() {
       recClock.textContent = formatDuration(elapsedMs);
     }, 250);
   } catch (e) {
+    busy = false;
     cleanupStreams();
     errMsg.textContent = `Không quay được: ${e instanceof Error ? e.message : String(e)}`;
   }
@@ -196,13 +223,13 @@ function cleanupStreams() {
   activeStreams = [];
 }
 
-async function finishSave(mimeType: string) {
-  cleanupStreams();
-  recInfo.textContent = 'Đang lưu & đóng gói video…';
+async function finishSave(failure?: Error) {
   try {
-    const blob = new Blob(chunks, { type: mimeType });
-    const ab = await blob.arrayBuffer();
-    const res = await window.snappod.saveVideoBuffer(ab, mimeType);
+    if (failure) {
+      await window.snappod.abortVideo();
+      throw failure;
+    }
+    const res = await window.snappod.finishVideo();
     lastSavedPath = res.filePath;
     recPanel.style.display = 'none';
     doneBox.style.display = 'flex';
@@ -223,7 +250,7 @@ $('btn-clear-region').onclick = () => {
 };
 $('btn-start').onclick = () => void startRecording();
 btnPause.onclick = () => {
-  if (!recorder) return;
+  if (!recorder || recorder.state === 'inactive') return;
   if (paused) {
     recorder.resume();
     paused = false;
@@ -247,6 +274,7 @@ $('btn-reveal').onclick = () => { if (lastSavedPath) void window.snappod.revealF
 $('btn-again').onclick = () => { showSetupUi(); void loadSources(); };
 
 window.snappod.onRecorderInit(async (p) => {
+  if (busy) return;
   const s = await window.snappod.getSettings();
   chkMic.checked = s.recordMic;
   selFps.value = String(s.recordFps);
