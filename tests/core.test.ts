@@ -272,3 +272,12 @@ test('recorder: ghi theo thứ tự, giữ tệp tạm và chỉ đổi tên khi
   assert.deepEqual(fs.readFileSync(dest), Buffer.from([1, 2, 3, 4]));
   assert.equal(fs.existsSync(dest + '.part'), false);
 });
+
+test('Capture defaults use Alt while recording and color picking keep Shift', () => {
+  const settings = defaultSettings();
+  assert.equal(settings.shortcutRegion, 'Alt+S');
+  assert.equal(settings.shortcutFull, 'Alt+F');
+  assert.equal(settings.shortcutWindow, 'Alt+W');
+  assert.equal(settings.shortcutRecord, 'CommandOrControl+Shift+R');
+  assert.equal(settings.shortcutColor, 'CommandOrControl+Shift+K');
+});

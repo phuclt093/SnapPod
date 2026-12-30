@@ -5,7 +5,7 @@
 ## Tính năng nổi bật
 - **Thanh công cụ nổi nhỏ gọn + Khay hệ thống:** Kéo đặt ở bất kỳ góc nào trên màn hình, thu gọn xuống khay khi không dùng.
 - **Chụp màn hình đa chế độ:**
-  - Chụp **vùng chọn** (`Ctrl+Shift+S`), **toàn màn hình** (`Ctrl+Shift+F`), **chọn cửa sổ đang mở**, **hẹn giờ chụp** (3–15 giây).
+  - Chụp **vùng chọn** (`Alt+S`), **toàn màn hình** (`Alt+F`), **chọn cửa sổ đang mở** (`Alt+W`), **hẹn giờ chụp** (3–15 giây).
 - **Trình chỉnh sửa & ghi chú ảnh mở ngay sau khi chụp:**
   - Mũi tên (`A`), khung chữ nhật (`R`), khoanh tròn (`O`), **đánh số bước `① ② ③`** (`N`), chèn chữ (`T`), bút đánh dấu Highlight (`H`), **làm mờ / che mật khẩu & thông tin nhạy cảm kiểu Mosaic** (`B`), vẽ tự do (`P`), cắt ảnh (`C`), hoàn tác/làm lại (`Ctrl+Z`/`Ctrl+Y`).
   - **Chép ảnh 1 bấm (`Ctrl+C`)** để dán thẳng vào Zalo, Teams, Email hoặc lưu PNG/JPG (`Ctrl+S`).

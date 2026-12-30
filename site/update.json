@@ -1,29 +1,29 @@
 {
-  "version": "1.0.4",
-  "tag_name": "v1.0.4",
-  "html_url": "https://github.com/phuclt093/SnapPod/releases/tag/v1.0.4",
-  "notes": "Chế độ chụp cửa sổ mới cho phép rê chuột chọn trực tiếp bất kỳ cửa sổ nào đang mở trên mọi màn hình (kèm nút Danh sách cửa sổ / phím Tab khi cửa sổ bị che), bổ sung phím tắt toàn cục Chụp cửa sổ (mặc định Ctrl+Shift+W) và cho phép tùy chỉnh trực tiếp toàn bộ 5 phím tắt trong phần Cài đặt.",
-  "published_at": "2026-12-15T03:45:00Z",
+  "version": "1.0.5",
+  "tag_name": "v1.0.5",
+  "html_url": "https://github.com/phuclt093/SnapPod/releases/tag/v1.0.5",
+  "notes": "Phím chụp mặc định mới gồm Alt+S để chọn vùng, Alt+F để chụp toàn màn hình và Alt+W để chọn cửa sổ. Giữ nguyên các phím đã lưu khi nâng cấp.",
+  "published_at": "2026-12-30T08:10:55.658Z",
   "assets": [
     {
-      "name": "SnapPod-Setup-1.0.4.exe",
+      "name": "SnapPod-Setup-1.0.5.exe",
       "size": 0,
-      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.4/SnapPod-Setup-1.0.4.exe"
+      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.5/SnapPod-Setup-1.0.5.exe"
     },
     {
-      "name": "SnapPod-Portable-1.0.4.exe",
+      "name": "SnapPod-Portable-1.0.5.exe",
       "size": 0,
-      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.4/SnapPod-Portable-1.0.4.exe"
+      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.5/SnapPod-Portable-1.0.5.exe"
     },
     {
-      "name": "snappod_1.0.4_amd64.deb",
+      "name": "snappod_1.0.5_amd64.deb",
       "size": 0,
-      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.4/snappod_1.0.4_amd64.deb"
+      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.5/snappod_1.0.5_amd64.deb"
     },
     {
-      "name": "SnapPod-1.0.4-macOS.dmg",
+      "name": "SnapPod-1.0.5-macOS.dmg",
       "size": 0,
-      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.4/SnapPod-1.0.4-macOS.dmg"
+      "browser_download_url": "https://github.com/phuclt093/SnapPod/releases/download/v1.0.5/SnapPod-1.0.5-macOS.dmg"
     }
   ]
 }

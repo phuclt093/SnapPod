@@ -6,9 +6,9 @@ export type ShortcutSettingKey =
   | 'shortcutColor';
 
 export const DEFAULT_SHORTCUTS: Record<ShortcutSettingKey, string> = {
-  shortcutRegion: 'CommandOrControl+Shift+S',
-  shortcutFull: 'CommandOrControl+Shift+F',
-  shortcutWindow: 'CommandOrControl+Shift+W',
+  shortcutRegion: 'Alt+S',
+  shortcutFull: 'Alt+F',
+  shortcutWindow: 'Alt+W',
   shortcutRecord: 'CommandOrControl+Shift+R',
   shortcutColor: 'CommandOrControl+Shift+K',
 };
@@ -77,7 +77,7 @@ function resolveMainKey(ev: KeyComboLike): string | null {
 }
 
 /**
- * Chuyển đổi sự kiện phím DOM sang chuỗi Electron Accelerator hợp lệ (vd `CommandOrControl+Shift+W`).
+ * Chuyển đổi sự kiện phím DOM sang chuỗi Electron Accelerator hợp lệ (vd `Alt+W`).
  * Trả về `null` nếu người dùng mới chỉ nhấn phím bổ trợ hoặc phím đơn không hợp lệ làm phím tắt toàn cục.
  */
 export function keyEventToAccelerator(ev: KeyComboLike, isMac = false): string | null {
@@ -103,7 +103,7 @@ export function keyEventToAccelerator(ev: KeyComboLike, isMac = false): string |
   return [...mods, mainKey].join('+');
 }
 
-/** Hiển thị phím tắt gọn gàng, thân thiện người dùng (vd `Ctrl+Shift+W`) */
+/** Hiển thị phím tắt gọn gàng, thân thiện người dùng (vd `Alt+W`) */
 export function formatShortcutLabel(acc: string | null | undefined, isMac = false): string {
   const raw = (acc || '').trim();
   if (!raw) return 'Chưa gán';
